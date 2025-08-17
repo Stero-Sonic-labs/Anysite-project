@@ -1,0 +1,1047 @@
+from flask import Flask, render_template, request, jsonify, redirect, url_for, session
+from flask_login import LoginManager, login_user, logout_user, login_required, current_user
+from werkzeug.security import generate_password_hash, check_password_hash
+from models import db, User, Tool, Prompt, Post, Category, ToolBookmark, PromptBookmark, ToolVote, PromptVote, PostVote, FollowedCategory, UserActivity, UserNotification, PromptLike, PostLike
+import json
+import os
+
+app = Flask(__name__)
+app.config['SECRET_KEY'] = 'your-secret-key-here'
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///ai_tools_hub.db'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+db.init_app(app)
+login_manager = LoginManager()
+login_manager.init_app(app)
+login_manager.login_view = 'login'
+
+# Helper functions for user actions
+def record_activity(user_id, activity_type, points_earned, description):
+    """Record user activity and award points"""
+    activity = UserActivity(
+        user_id=user_id,
+        activity_type=activity_type,
+        points_earned=points_earned,
+        description=description
+    )
+    db.session.add(activity)
+    
+    # Update user points
+    user = User.query.get(user_id)
+    if user:
+        user.add_points(points_earned)
+    
+    db.session.commit()
+
+def create_notification(user_id, notification_type, title, message):
+    """Create a notification for a user"""
+    notification = UserNotification(
+        user_id=user_id,
+        notification_type=notification_type,
+        title=title,
+        message=message
+    )
+    db.session.add(notification)
+    db.session.commit()
+
+def check_badge_conditions(user):
+    """Check if user qualifies for new badges"""
+    badges = user.get_badges()
+    
+    # First contribution badge
+    if 'First Contribution' not in badges and user.activities:
+        user.add_badge('First Contribution')
+        create_notification(user.id, 'badge', 'New Badge: First Contribution', 
+                          'Congratulations! You\'ve earned your first contribution badge.')
+    
+    # Top contributor badge (10+ contributions)
+    contributions = len([a for a in user.activities if 'contribution' in a.activity_type])
+    if 'Top Contributor' not in badges and contributions >= 10:
+        user.add_badge('Top Contributor')
+        create_notification(user.id, 'badge', 'New Badge: Top Contributor', 
+                          'You\'ve become a top contributor with 10+ contributions!')
+    
+    # Quality master badge (50+ upvotes received)
+    total_upvotes = sum([a.points_earned for a in user.activities if 'upvote' in a.activity_type])
+    if 'Quality Master' not in badges and total_upvotes >= 50:
+        user.add_badge('Quality Master')
+        create_notification(user.id, 'badge', 'New Badge: Quality Master', 
+                          'Your content quality is exceptional! You\'ve earned the Quality Master badge.')
+    
+    db.session.commit()
+
+# Custom Jinja filters
+@app.template_filter('from_json')
+def from_json(value):
+    if isinstance(value, str):
+        try:
+            result = json.loads(value)
+            return result if result else []
+        except:
+            return []
+    return value if value else []
+
+@app.template_filter('format_number')
+def format_number(value):
+    if value is None:
+        return '0'
+    try:
+        return f"{int(value):,}"
+    except:
+        return str(value)
+
+@app.template_filter('safe_slice')
+def safe_slice(value, start, end=None):
+    if not value:
+        return []
+    try:
+        if end is None:
+            return value[start:]
+        return value[start:end]
+    except:
+        return []
+
+@login_manager.user_loader
+def load_user(user_id):
+    return User.query.get(int(user_id))
+
+# Routes
+@app.route('/')
+def home():
+    try:
+        tools = Tool.query.limit(6).all()
+        prompts = Prompt.query.limit(3).all()
+        posts = Post.query.limit(3).all()
+        categories = Category.query.all()
+        return render_template('home.html', tools=tools, prompts=prompts, posts=posts, categories=categories)
+    except Exception as e:
+        # If there's an error, return empty lists
+        return render_template('home.html', tools=[], prompts=[], posts=[], categories=[])
+
+@app.route('/categories')
+def categories():
+    try:
+        category_filter = request.args.get('category', 'All')
+        pricing_filter = request.args.get('pricing', 'All')
+        sort_by = request.args.get('sort', 'popularity')
+        
+        tools = Tool.query
+        
+        if category_filter != 'All':
+            tools = tools.filter(Tool.category == category_filter)
+        if pricing_filter != 'All':
+            tools = tools.filter(Tool.pricing == pricing_filter)
+        
+        if sort_by == 'popularity':
+            tools = tools.order_by(Tool.review_count.desc())
+        elif sort_by == 'rating':
+            tools = tools.order_by(Tool.rating.desc())
+        elif sort_by == 'name':
+            tools = tools.order_by(Tool.name)
+        
+        tools = tools.all()
+        categories = Category.query.all()
+        
+        return render_template('categories.html', tools=tools, categories=categories, 
+                             selected_category=category_filter, selected_pricing=pricing_filter, sort_by=sort_by)
+    except Exception as e:
+        return render_template('categories.html', tools=[], categories=[], 
+                             selected_category='All', selected_pricing='All', sort_by='popularity')
+
+@app.route('/tool/<int:tool_id>')
+def tool_detail(tool_id):
+    tool = Tool.query.get_or_404(tool_id)
+    return render_template('tool_detail.html', tool=tool)
+
+@app.route('/agent')
+def ai_agent():
+    return render_template('ai_agent.html')
+
+@app.route('/api/agent/chat', methods=['POST'])
+def agent_chat():
+    data = request.get_json()
+    user_input = data.get('message', '').lower()
+    
+    # Simple keyword matching for tool recommendations
+    if any(word in user_input for word in ['write', 'content', 'blog']):
+        tools = Tool.query.filter(Tool.category == 'Writing').limit(3).all()
+        response = "Perfect! For content creation and writing, I recommend these powerful AI tools:"
+    elif any(word in user_input for word in ['image', 'design', 'art']):
+        tools = Tool.query.filter(Tool.category == 'Design').limit(3).all()
+        response = "Great choice! For image generation and design work, these tools will help you create stunning visuals:"
+    elif any(word in user_input for word in ['code', 'programming', 'develop']):
+        tools = Tool.query.filter(Tool.category == 'Coding').limit(3).all()
+        response = "Excellent! For coding and development tasks, these AI assistants will boost your productivity:"
+    elif any(word in user_input for word in ['marketing', 'social', 'ads']):
+        tools = Tool.query.filter(Tool.category == 'Marketing').limit(3).all()
+        response = "Smart thinking! For marketing and promotional content, these tools will help you reach your audience:"
+    elif any(word in user_input for word in ['research', 'information', 'learn']):
+        tools = Tool.query.filter(Tool.category == 'Research').limit(3).all()
+        response = "Perfect for research! These tools will help you gather and analyze information efficiently:"
+    else:
+        tools = Tool.query.limit(3).all()
+        response = "Based on your needs, here are some versatile AI tools that can help with various tasks:"
+    
+    return jsonify({
+        'response': response,
+        'tools': [{
+            'id': tool.id,
+            'name': tool.name,
+            'description': tool.description,
+            'short_description': tool.short_description,
+            'logo': tool.logo,
+            'category': tool.category,
+            'rating': tool.rating,
+            'review_count': tool.review_count,
+            'pricing': tool.pricing,
+            'website': tool.website
+        } for tool in tools]
+    })
+
+@app.route('/prompts')
+def prompts():
+    try:
+        search = request.args.get('search', '')
+        tool_filter = request.args.get('tool', 'All')
+        category_filter = request.args.get('category', 'All')
+        sort_by = request.args.get('sort', 'popular')
+        
+        prompts = Prompt.query
+        
+        if search:
+            prompts = prompts.filter(
+                (Prompt.title.contains(search)) |
+                (Prompt.content.contains(search))
+            )
+        if tool_filter != 'All':
+            prompts = prompts.filter(Prompt.tool == tool_filter)
+        if category_filter != 'All':
+            prompts = prompts.filter(Prompt.category == category_filter)
+        
+        if sort_by == 'popular':
+            prompts = prompts.order_by((Prompt.upvotes - Prompt.downvotes).desc())
+        elif sort_by == 'recent':
+            prompts = prompts.order_by(Prompt.created_at.desc())
+        elif sort_by == 'title':
+            prompts = prompts.order_by(Prompt.title)
+        
+        prompts = prompts.all()
+        
+        return render_template('prompts.html', prompts=prompts, search=search, 
+                             selected_tool=tool_filter, selected_category=category_filter, sort_by=sort_by)
+    except Exception as e:
+        return render_template('prompts.html', prompts=[], search='', 
+                             selected_tool='All', selected_category='All', sort_by='popular')
+
+@app.route('/community')
+def community():
+    try:
+        tab = request.args.get('tab', 'posts')
+        sort_by = request.args.get('sort', 'popular')
+        
+        if tab == 'posts':
+            posts = Post.query
+            if sort_by == 'popular':
+                posts = posts.order_by(Post.upvotes.desc())
+            elif sort_by == 'recent':
+                posts = posts.order_by(Post.created_at.desc())
+            elif sort_by == 'discussed':
+                posts = posts.order_by(Post.comments.desc())
+            posts = posts.all()
+        else:
+            posts = []
+        
+        users = User.query.order_by(User.points.desc()).limit(10).all()
+        
+        return render_template('community.html', posts=posts, users=users, active_tab=tab, sort_by=sort_by)
+    except Exception as e:
+        return render_template('community.html', posts=[], users=[], active_tab='posts', sort_by='popular')
+
+@app.route('/dashboard')
+@login_required
+def dashboard():
+    tab = request.args.get('tab', 'overview')
+    
+    # Get saved tools
+    tool_bookmarks = ToolBookmark.query.filter_by(user_id=current_user.id).all()
+    saved_tools = [bookmark.tool for bookmark in tool_bookmarks]
+    
+    # Get saved prompts
+    prompt_bookmarks = PromptBookmark.query.filter_by(user_id=current_user.id).all()
+    saved_prompts = [bookmark.prompt for bookmark in prompt_bookmarks]
+    
+    # Get recent activities
+    recent_activities = UserActivity.query.filter_by(user_id=current_user.id).order_by(UserActivity.created_at.desc()).limit(5).all()
+    
+    # Get followed categories
+    followed_categories = FollowedCategory.query.filter_by(user_id=current_user.id).all()
+    followed_cats = [follow.category for follow in followed_categories]
+    
+    return render_template('dashboard.html', 
+                         user=current_user, 
+                         active_tab=tab,
+                         saved_tools=saved_tools, 
+                         saved_prompts=saved_prompts,
+                         recent_activities=recent_activities,
+                         followed_categories=followed_cats)
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        login_identifier = request.form.get('username')  # This field can contain username or email
+        password = request.form.get('password')
+        
+        # Try to find user by username first, then by email
+        user = User.query.filter_by(username=login_identifier).first()
+        if not user:
+            user = User.query.filter_by(email=login_identifier).first()
+        
+        if user and check_password_hash(user.password_hash, password):
+            login_user(user)
+            return redirect(url_for('dashboard'))
+        
+        return render_template('login.html', error='Invalid username/email or password')
+    
+    return render_template('login.html')
+
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    if request.method == 'POST':
+        username = request.form.get('username')
+        email = request.form.get('email')
+        password = request.form.get('password')
+        
+        if User.query.filter_by(username=username).first():
+            return render_template('register.html', error='Username already exists')
+        
+        if User.query.filter_by(email=email).first():
+            return render_template('register.html', error='Email already registered')
+        
+        user = User(
+            username=username,
+            email=email,
+            password_hash=generate_password_hash(password)
+        )
+        db.session.add(user)
+        db.session.commit()
+        
+        login_user(user)
+        return redirect(url_for('dashboard'))
+    
+    return render_template('register.html')
+
+@app.route('/logout')
+def logout():
+    logout_user()
+    return redirect(url_for('home'))
+
+# API Routes
+@app.route('/api/tools')
+def api_tools():
+    tools = Tool.query.all()
+    return jsonify([{
+        'id': tool.id,
+        'name': tool.name,
+        'description': tool.description,
+        'short_description': tool.short_description,
+        'logo': tool.logo,
+        'category': tool.category,
+        'rating': tool.rating,
+        'review_count': tool.review_count,
+        'pricing': tool.pricing,
+        'website': tool.website,
+        'features': json.loads(tool.features),
+        'integrations': json.loads(tool.integrations),
+        'tags': json.loads(tool.tags)
+    } for tool in tools])
+
+@app.route('/api/prompts')
+def api_prompts():
+    prompts = Prompt.query.all()
+    return jsonify([{
+        'id': prompt.id,
+        'title': prompt.title,
+        'content': prompt.content,
+        'category': prompt.category,
+        'tool': prompt.tool,
+        'author': prompt.author.username,
+        'upvotes': prompt.upvotes,
+        'downvotes': prompt.downvotes,
+        'tags': json.loads(prompt.tags),
+        'created_at': prompt.created_at.isoformat()
+    } for prompt in prompts])
+
+@app.route('/api/bookmark/tool/<int:tool_id>', methods=['POST'])
+@login_required
+def bookmark_tool(tool_id):
+    tool = Tool.query.get_or_404(tool_id)
+    
+    # Check if already bookmarked
+    existing_bookmark = ToolBookmark.query.filter_by(
+        user_id=current_user.id, 
+        tool_id=tool_id
+    ).first()
+    
+    if existing_bookmark:
+        # Remove bookmark
+        db.session.delete(existing_bookmark)
+        message = 'Tool removed from bookmarks'
+        action = 'unbookmark'
+    else:
+        # Add bookmark
+        bookmark = ToolBookmark(user_id=current_user.id, tool_id=tool_id)
+        db.session.add(bookmark)
+        message = 'Tool bookmarked successfully'
+        action = 'bookmark'
+        
+        # Record activity and award points
+        record_activity(current_user.id, 'bookmark_tool', 2, f'Bookmarked {tool.name}')
+        check_badge_conditions(current_user)
+    
+    db.session.commit()
+    return jsonify({
+        'success': True, 
+        'message': message,
+        'action': action
+    })
+
+@app.route('/api/bookmark/prompt/<int:prompt_id>', methods=['POST'])
+@login_required
+def bookmark_prompt(prompt_id):
+    prompt = Prompt.query.get_or_404(prompt_id)
+    
+    # Check if already bookmarked
+    existing_bookmark = PromptBookmark.query.filter_by(
+        user_id=current_user.id, 
+        prompt_id=prompt_id
+    ).first()
+    
+    if existing_bookmark:
+        # Remove bookmark
+        db.session.delete(existing_bookmark)
+        message = 'Prompt removed from bookmarks'
+        action = 'unbookmark'
+    else:
+        # Add bookmark
+        bookmark = PromptBookmark(user_id=current_user.id, prompt_id=prompt_id)
+        db.session.add(bookmark)
+        message = 'Prompt bookmarked successfully'
+        action = 'bookmark'
+        
+        # Record activity and award points
+        record_activity(current_user.id, 'bookmark_prompt', 2, f'Bookmarked prompt: {prompt.title}')
+        check_badge_conditions(current_user)
+    
+    db.session.commit()
+    return jsonify({
+        'success': True, 
+        'message': message,
+        'action': action
+    })
+
+@app.route('/api/vote/post/<int:post_id>', methods=['POST'])
+@login_required
+def vote_post(post_id):
+    data = request.get_json()
+    vote_type = data.get('type', 'upvote')  # 'upvote' or 'downvote'
+    post = Post.query.get_or_404(post_id)
+    
+    # Check if user already voted
+    existing_vote = PostVote.query.filter_by(
+        user_id=current_user.id, 
+        post_id=post_id
+    ).first()
+    
+    if existing_vote:
+        if existing_vote.vote_type == vote_type:
+            # Remove vote
+            db.session.delete(existing_vote)
+            if vote_type == 'upvote':
+                post.upvotes -= 1
+            else:
+                post.downvotes -= 1
+            message = f'{vote_type} removed'
+            action = 'remove'
+        else:
+            # Change vote
+            if existing_vote.vote_type == 'upvote':
+                post.upvotes -= 1
+                post.downvotes += 1
+            else:
+                post.upvotes += 1
+                post.downvotes -= 1
+            existing_vote.vote_type = vote_type
+            message = f'Changed to {vote_type}'
+            action = 'change'
+    else:
+        # New vote
+        vote = PostVote(user_id=current_user.id, post_id=post_id, vote_type=vote_type)
+        db.session.add(vote)
+        if vote_type == 'upvote':
+            post.upvotes += 1
+        else:
+            post.downvotes += 1
+        message = f'{vote_type} recorded'
+        action = 'add'
+        
+        # Award points to voter
+        points = 1 if vote_type == 'upvote' else 0
+        if points > 0:
+            record_activity(current_user.id, 'vote_post', points, f'Voted on post: {post.title}')
+    
+    db.session.commit()
+    
+    # Notify post author if it's an upvote
+    if vote_type == 'upvote' and action == 'add' and post.author_id != current_user.id:
+        create_notification(
+            post.author_id, 
+            'upvote', 
+            f'Your post got an upvote', 
+            f'"{post.title}" received an upvote from {current_user.username}'
+        )
+    
+    return jsonify({
+        'success': True, 
+        'message': message,
+        'action': action,
+        'upvotes': post.upvotes,
+        'downvotes': post.downvotes
+    })
+
+@app.route('/api/vote/prompt/<int:prompt_id>', methods=['POST'])
+@login_required
+def vote_prompt(prompt_id):
+    data = request.get_json()
+    vote_type = data.get('type', 'upvote')  # 'upvote' or 'downvote'
+    prompt = Prompt.query.get_or_404(prompt_id)
+    
+    # Check if user already voted
+    existing_vote = PromptVote.query.filter_by(
+        user_id=current_user.id, 
+        prompt_id=prompt_id
+    ).first()
+    
+    if existing_vote:
+        if existing_vote.vote_type == vote_type:
+            # Remove vote
+            db.session.delete(existing_vote)
+            if vote_type == 'upvote':
+                prompt.upvotes -= 1
+            else:
+                prompt.downvotes -= 1
+            message = f'{vote_type} removed'
+            action = 'remove'
+        else:
+            # Change vote
+            if existing_vote.vote_type == 'upvote':
+                prompt.upvotes -= 1
+                prompt.downvotes += 1
+            else:
+                prompt.upvotes += 1
+                prompt.downvotes -= 1
+            existing_vote.vote_type = vote_type
+            message = f'Changed to {vote_type}'
+            action = 'change'
+    else:
+        # New vote
+        vote = PromptVote(user_id=current_user.id, prompt_id=prompt_id, vote_type=vote_type)
+        db.session.add(vote)
+        if vote_type == 'upvote':
+            prompt.upvotes += 1
+        else:
+            prompt.downvotes += 1
+        message = f'{vote_type} recorded'
+        action = 'add'
+        
+        # Award points to voter
+        points = 1 if vote_type == 'upvote' else 0
+        if points > 0:
+            record_activity(current_user.id, 'vote_prompt', points, f'Voted on prompt: {prompt.title}')
+    
+    db.session.commit()
+    
+    # Notify prompt author if it's an upvote
+    if vote_type == 'upvote' and action == 'add' and prompt.author_id != current_user.id:
+        create_notification(
+            prompt.author_id, 
+            'upvote', 
+            f'Your prompt got an upvote', 
+            f'"{prompt.title}" received an upvote from {current_user.username}'
+        )
+    
+    return jsonify({
+        'success': True, 
+        'message': message,
+        'action': action,
+        'upvotes': prompt.upvotes,
+        'downvotes': prompt.downvotes
+    })
+
+@app.route('/api/like/prompt/<int:prompt_id>', methods=['POST'])
+@login_required
+def like_prompt(prompt_id):
+    prompt = Prompt.query.get_or_404(prompt_id)
+    
+    # Check if user already liked
+    existing_like = PromptLike.query.filter_by(
+        user_id=current_user.id, 
+        prompt_id=prompt_id
+    ).first()
+    
+    if existing_like:
+        # Unlike
+        db.session.delete(existing_like)
+        prompt.likes -= 1
+        message = 'Prompt unliked'
+        action = 'unlike'
+    else:
+        # Like
+        like = PromptLike(user_id=current_user.id, prompt_id=prompt_id)
+        db.session.add(like)
+        prompt.likes += 1
+        message = 'Prompt liked'
+        action = 'like'
+        
+        # Award points to liker
+        record_activity(current_user.id, 'like_prompt', 1, f'Liked prompt: {prompt.title}')
+    
+    db.session.commit()
+    
+    # Notify prompt author if it's a new like
+    if action == 'like' and prompt.author_id != current_user.id:
+        create_notification(
+            prompt.author_id, 
+            'like', 
+            f'Your prompt got a like', 
+            f'"{prompt.title}" received a like from {current_user.username}'
+        )
+    
+    return jsonify({
+        'success': True, 
+        'message': message,
+        'action': action,
+        'likes': prompt.likes
+    })
+
+@app.route('/api/like/post/<int:post_id>', methods=['POST'])
+@login_required
+def like_post(post_id):
+    post = Post.query.get_or_404(post_id)
+    
+    # Check if user already liked
+    existing_like = PostLike.query.filter_by(
+        user_id=current_user.id, 
+        post_id=post_id
+    ).first()
+    
+    if existing_like:
+        # Unlike
+        db.session.delete(existing_like)
+        post.likes -= 1
+        message = 'Post unliked'
+        action = 'unlike'
+    else:
+        # Like
+        like = PostLike(user_id=current_user.id, post_id=post_id)
+        db.session.add(like)
+        post.likes += 1
+        message = 'Post liked'
+        action = 'like'
+        
+        # Award points to liker
+        record_activity(current_user.id, 'like_post', 1, f'Liked post: {post.title}')
+    
+    db.session.commit()
+    
+    # Notify post author if it's a new like
+    if action == 'like' and post.author_id != current_user.id:
+        create_notification(
+            post.author_id, 
+            'like', 
+            f'Your post got a like', 
+            f'"{post.title}" received a like from {current_user.username}'
+        )
+    
+    return jsonify({
+        'success': True, 
+        'message': message,
+        'action': action,
+        'likes': post.likes
+    })
+
+@app.route('/api/recommendations')
+def get_recommendations():
+    # In a real app, this would use ML to generate personalized recommendations
+    recommendations = [
+        {
+            'id': 1,
+            'name': 'ChatGPT',
+            'description': 'Based on your writing interests',
+            'match_percentage': 95,
+            'logo': '🤖',
+            'category': 'Writing'
+        },
+        {
+            'id': 2,
+            'name': 'Midjourney',
+            'description': 'Perfect for your design needs',
+            'match_percentage': 88,
+            'logo': '🎨',
+            'category': 'Design'
+        },
+        {
+            'id': 4,
+            'name': 'GitHub Copilot',
+            'description': 'Boost your coding productivity',
+            'match_percentage': 92,
+            'logo': '💻',
+            'category': 'Coding'
+        }
+    ]
+    return jsonify(recommendations)
+
+@app.route('/api/leaderboard')
+def get_leaderboard():
+    # In a real app, this would fetch from database
+    leaderboard = [
+        {
+            'id': 1,
+            'username': 'AI_Enthusiast',
+            'avatar': '👨‍💻',
+            'points': 2847,
+            'level': 15,
+            'badges': ['Top Contributor', 'Quality Master']
+        },
+        {
+            'id': 2,
+            'username': 'Tech_Guru',
+            'avatar': '👩‍💼',
+            'points': 2156,
+            'level': 12,
+            'badges': ['Innovator', 'Early Adopter']
+        },
+        {
+            'id': 3,
+            'username': 'Prompt_Master',
+            'avatar': '🧙‍♂️',
+            'points': 1892,
+            'level': 10,
+            'badges': ['Quality Master']
+        }
+    ]
+    return jsonify(leaderboard)
+
+@app.route('/api/notifications')
+@login_required
+def get_notifications():
+    notifications = UserNotification.query.filter_by(user_id=current_user.id).order_by(UserNotification.created_at.desc()).limit(10).all()
+    
+    notification_list = []
+    for notification in notifications:
+        # Calculate time ago
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc)
+        time_diff = now - notification.created_at.replace(tzinfo=timezone.utc)
+        
+        if time_diff.days > 0:
+            timestamp = f"{time_diff.days} day{'s' if time_diff.days != 1 else ''} ago"
+        elif time_diff.seconds > 3600:
+            hours = time_diff.seconds // 3600
+            timestamp = f"{hours} hour{'s' if hours != 1 else ''} ago"
+        else:
+            minutes = time_diff.seconds // 60
+            timestamp = f"{minutes} minute{'s' if minutes != 1 else ''} ago"
+        
+        notification_list.append({
+            'id': notification.id,
+            'type': notification.notification_type,
+            'title': notification.title,
+            'message': notification.message,
+            'timestamp': timestamp,
+            'read': notification.read
+        })
+    
+    return jsonify(notification_list)
+
+@app.route('/api/notifications/mark-read/<int:notification_id>', methods=['POST'])
+@login_required
+def mark_notification_read(notification_id):
+    notification = UserNotification.query.filter_by(
+        id=notification_id, 
+        user_id=current_user.id
+    ).first()
+    
+    if notification:
+        notification.read = True
+        db.session.commit()
+        return jsonify({'success': True, 'message': 'Notification marked as read'})
+    
+    return jsonify({'success': False, 'message': 'Notification not found'}), 404
+
+@app.route('/api/search/suggestions')
+def search_suggestions():
+    query = request.args.get('q', '').lower()
+    # In a real app, this would search database
+    suggestions = [
+        'ChatGPT - AI writing assistant',
+        'Midjourney - AI image generation',
+        'GitHub Copilot - AI coding assistant',
+        'Copy.ai - AI copywriting tool',
+        'Notion AI - AI productivity assistant',
+        'Perplexity AI - AI search engine'
+    ]
+    
+    filtered = [s for s in suggestions if query in s.lower()]
+    return jsonify(filtered[:5])
+
+@app.route('/api/test/prompt', methods=['POST'])
+def test_prompt():
+    data = request.get_json()
+    prompt_content = data.get('prompt', '')
+    additional_context = data.get('context', '')
+    
+    # In a real app, this would call actual AI APIs
+    # For now, return simulated results
+    import time
+    time.sleep(1)  # Simulate processing time
+    
+    return jsonify({
+        'success': True,
+        'response': 'This is a simulated response from the AI tool. In a real implementation, this would be the actual output from the AI service.',
+        'metrics': {
+            'response_time': '2.3s',
+            'quality_score': 8.5,
+            'token_count': 156
+        }
+    })
+
+@app.route('/api/upload/prompt', methods=['POST'])
+@login_required
+def upload_prompt():
+    data = request.get_json()
+    
+    # Validate required fields
+    title = data.get('title', '').strip()
+    content = data.get('content', '').strip()
+    category = data.get('category', '').strip()
+    tool = data.get('tool', '').strip()
+    tags = data.get('tags', [])
+    
+    if not all([title, content, category, tool]):
+        return jsonify({
+            'success': False,
+            'message': 'All fields are required'
+        }), 400
+    
+    # Create new prompt
+    prompt = Prompt(
+        title=title,
+        content=content,
+        category=category,
+        tool=tool,
+        author_id=current_user.id,
+        tags=json.dumps(tags)
+    )
+    
+    db.session.add(prompt)
+    db.session.commit()
+    
+    # Record activity and award points
+    record_activity(current_user.id, 'upload_prompt', 10, f'Uploaded prompt: {title}')
+    check_badge_conditions(current_user)
+    
+    return jsonify({
+        'success': True,
+        'message': 'Prompt uploaded successfully! +10 points earned!',
+        'points_earned': 10,
+        'prompt_id': prompt.id
+    })
+
+@app.route('/api/upload/post', methods=['POST'])
+@login_required
+def upload_post():
+    data = request.get_json()
+    
+    # Validate required fields
+    title = data.get('title', '').strip()
+    content = data.get('content', '').strip()
+    tags = data.get('tags', [])
+    
+    if not all([title, content]):
+        return jsonify({
+            'success': False,
+            'message': 'Title and content are required'
+        }), 400
+    
+    # Create new post
+    post = Post(
+        title=title,
+        content=content,
+        author_id=current_user.id,
+        tags=json.dumps(tags)
+    )
+    
+    db.session.add(post)
+    db.session.commit()
+    
+    # Record activity and award points
+    record_activity(current_user.id, 'upload_post', 5, f'Created post: {title}')
+    check_badge_conditions(current_user)
+    
+    return jsonify({
+        'success': True,
+        'message': 'Post created successfully! +5 points earned!',
+        'points_earned': 5,
+        'post_id': post.id
+    })
+
+@app.route('/api/user/stats')
+@login_required
+def user_stats():
+    # Count saved tools
+    saved_tools_count = ToolBookmark.query.filter_by(user_id=current_user.id).count()
+    
+    # Count saved prompts
+    saved_prompts_count = PromptBookmark.query.filter_by(user_id=current_user.id).count()
+    
+    # Count contributions (posts + prompts created)
+    posts_created = Post.query.filter_by(author_id=current_user.id).count()
+    prompts_shared = Prompt.query.filter_by(author_id=current_user.id).count()
+    contributions = posts_created + prompts_shared
+    
+    # Count total upvotes received
+    total_upvotes = 0
+    for post in current_user.posts:
+        total_upvotes += post.upvotes
+    for prompt in current_user.prompts:
+        total_upvotes += prompt.upvotes
+    
+    # Calculate leaderboard rank
+    all_users = User.query.order_by(User.points.desc()).all()
+    leaderboard_rank = next((i + 1 for i, user in enumerate(all_users) if user.id == current_user.id), 0)
+    
+    return jsonify({
+        'saved_tools': saved_tools_count,
+        'saved_prompts': saved_prompts_count,
+        'contributions': contributions,
+        'posts_created': posts_created,
+        'prompts_shared': prompts_shared,
+        'reviews_written': 0,  # TODO: Implement reviews system
+        'total_upvotes': total_upvotes,
+        'leaderboard_rank': leaderboard_rank,
+        'points': current_user.points,
+        'level': current_user.level,
+        'badges': current_user.get_badges()
+    })
+
+@app.route('/api/follow/category/<int:category_id>', methods=['POST'])
+@login_required
+def follow_category(category_id):
+    category = Category.query.get_or_404(category_id)
+    
+    # Check if already following
+    existing_follow = FollowedCategory.query.filter_by(
+        user_id=current_user.id, 
+        category_id=category_id
+    ).first()
+    
+    if existing_follow:
+        # Unfollow
+        db.session.delete(existing_follow)
+        message = f'Unfollowed {category.name}'
+        action = 'unfollow'
+    else:
+        # Follow
+        follow = FollowedCategory(user_id=current_user.id, category_id=category_id)
+        db.session.add(follow)
+        message = f'Now following {category.name}'
+        action = 'follow'
+        
+        # Record activity
+        record_activity(current_user.id, 'follow_category', 1, f'Started following {category.name}')
+    
+    db.session.commit()
+    return jsonify({
+        'success': True, 
+        'message': message,
+        'action': action
+    })
+
+@app.route('/api/user/followed-categories')
+@login_required
+def followed_categories():
+    follows = FollowedCategory.query.filter_by(user_id=current_user.id).all()
+    categories = []
+    for follow in follows:
+        category = follow.category
+        categories.append({
+            'id': category.id,
+            'name': category.name, 
+            'icon': category.icon, 
+            'tool_count': category.tool_count
+        })
+    return jsonify(categories)
+
+@app.route('/api/post/<int:post_id>')
+def get_post(post_id):
+    post = Post.query.get_or_404(post_id)
+    return jsonify({
+        'id': post.id,
+        'title': post.title,
+        'content': post.content,
+        'author': {
+            'username': post.author.username,
+            'avatar': post.author.avatar
+        },
+        'created_at': post.created_at.strftime('%b %d, %Y'),
+        'upvotes': post.upvotes or 0,
+        'comments': post.comments or 0,
+        'tags': json.loads(post.tags) if post.tags else []
+    })
+
+@app.route('/api/user/saved-items')
+@login_required
+def saved_items():
+    # Get saved tools
+    tool_bookmarks = ToolBookmark.query.filter_by(user_id=current_user.id).all()
+    saved_tools = []
+    for bookmark in tool_bookmarks:
+        tool = bookmark.tool
+        saved_tools.append({
+            'id': tool.id,
+            'name': tool.name,
+            'description': tool.short_description,
+            'logo': tool.logo,
+            'category': tool.category,
+            'pricing': tool.pricing,
+            'bookmarked_at': bookmark.created_at.isoformat()
+        })
+    
+    # Get saved prompts
+    prompt_bookmarks = PromptBookmark.query.filter_by(user_id=current_user.id).all()
+    saved_prompts = []
+    for bookmark in prompt_bookmarks:
+        prompt = bookmark.prompt
+        saved_prompts.append({
+            'id': prompt.id,
+            'title': prompt.title,
+            'tool': prompt.tool,
+            'category': prompt.category,
+            'bookmarked_at': bookmark.created_at.isoformat()
+        })
+    
+    return jsonify({
+        'tools': saved_tools,
+        'prompts': saved_prompts
+    })
+
+if __name__ == '__main__':
+    with app.app_context():
+        db.create_all()
+        
+        # Initialize with sample data if database is empty
+        if not Tool.query.first():
+            from sample_data import create_sample_data
+            create_sample_data()
+    
+    app.run(debug=True, host='0.0.0.0', port=5000) 
