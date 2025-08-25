@@ -23,6 +23,15 @@
         }
     </script>
     <style>
+        @keyframes toggle__animation {
+  0%, 100% {
+    transform: translateY(-10px) rotateX(15deg) rotateY(-20deg);
+  }
+  50% {
+    transform: translateY(0px) rotateX(15deg) rotateY(-20deg);
+  }
+}
+
         .gradient-bg {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
         }
@@ -69,16 +78,12 @@
                     </a>
 
                     <!-- Dark Mode Toggle -->
-                    <button onclick="toggleDarkMode()" class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" title="Toggle dark mode">
-                        <!-- Sun icon for dark mode -->
-                        <svg id="sunIcon" class="w-5 h-5 text-gray-600 dark:text-yellow-400 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
-                        </svg>
-                        <!-- Moon icon for light mode -->
-                        <svg id="moonIcon" class="w-5 h-5 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
-                        </svg>
-                    </button>
+                    <label class="relative inline-block w-[3.5em] h-[2em] [transform-style:preserve-3d] [perspective:500px] text-[17px] before:content-[''] before:absolute before:w-full before:h-full before:left-0 before:top-0 before:blur-[20px] before:-z-10 before:rounded-full before:bg-[#d8ff99] before:bg-[radial-gradient(at_21%_46%,hsla(183,65%,60%,1)_0px,transparent_50%),radial-gradient(at_23%_25%,hsla(359,74%,70%,1)_0px,transparent_50%),radial-gradient(at_20%_1%,hsla(267,83%,75%,1)_0px,transparent_50%),radial-gradient(at_86%_87%,hsla(204,69%,68%,1)_0px,transparent_50%),radial-gradient(at_99%_41%,hsla(171,72%,77%,1)_0px,transparent_50%),radial-gradient(at_55%_24%,hsla(138,60%,62%,1)_0px,transparent_50%)]">
+                      <input id="darkModeToggle" type="checkbox" class="opacity-0 w-0 h-0 peer" onchange="toggleDarkModeSwitch(this)">
+                      <span class="absolute cursor-pointer top-0 left-0 right-0 bottom-0 bg-[#fdfefedc] rounded-[30px] transition duration-400 peer-checked:bg-[#17202A]
+                        before:content-[''] before:absolute before:h-[1.4em] before:w-[1.4em] before:left-[0.3em] before:bottom-[0.35em] before:rounded-full before:transition before:duration-400 before:shadow-[inset_0_-10px_10px_rgba(0,0,0,0.17),0_-1px_15px_-8px_rgba(0,0,0,0.09)] before:bg-[#ff99fd] before:bg-[radial-gradient(at_81%_39%,hsla(327,79%,79%,1)_0px,transparent_50%),radial-gradient(at_11%_72%,hsla(264,64%,79%,1)_0px,transparent_50%),radial-gradient(at_23%_20%,hsla(75,98%,71%,1)_0px,transparent_50%)]
+                        peer-checked:before:translate-x-[1.5em]"></span>
+                    </label>
 
                     <!-- User Menu -->
                     {% if current_user.is_authenticated %}
@@ -137,15 +142,12 @@
                     </a>
                     
                     <!-- Dark Mode Toggle (Mobile) -->
-                    <button onclick="toggleDarkMode()" class="flex items-center px-4 py-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-                        <svg id="sunIconMobile" class="w-5 h-5 mr-3 text-gray-600 dark:text-yellow-400 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
-                        </svg>
-                        <svg id="moonIconMobile" class="w-5 h-5 mr-3 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
-                        </svg>
-                        <span id="darkModeText">Dark Mode</span>
-                    </button>
+                    <label class="relative inline-block w-[3.5em] h-[2em] [transform-style:preserve-3d] [perspective:500px] text-[17px] before:content-[''] before:absolute before:w-full before:h-full before:left-0 before:top-0 before:blur-[20px] before:-z-10 before:rounded-full before:bg-[#d8ff99] before:bg-[radial-gradient(at_21%_46%,hsla(183,65%,60%,1)_0px,transparent_50%),radial-gradient(at_23%_25%,hsla(359,74%,70%,1)_0px,transparent_50%),radial-gradient(at_20%_1%,hsla(267,83%,75%,1)_0px,transparent_50%),radial-gradient(at_86%_87%,hsla(204,69%,68%,1)_0px,transparent_50%),radial-gradient(at_99%_41%,hsla(171,72%,77%,1)_0px,transparent_50%),radial-gradient(at_55%_24%,hsla(138,60%,62%,1)_0px,transparent_50%)]">
+                      <input id="darkModeToggleMobile" type="checkbox" class="opacity-0 w-0 h-0 peer" onchange="toggleDarkModeSwitch(this)">
+                      <span class="absolute cursor-pointer top-0 left-0 right-0 bottom-0 bg-[#fdfefedc] rounded-[30px] transition duration-400 peer-checked:bg-[#17202A]
+                        before:content-[''] before:absolute before:h-[1.4em] before:w-[1.4em] before:left-[0.3em] before:bottom-[0.35em] before:rounded-full before:transition before:duration-400 before:shadow-[inset_0_-10px_10px_rgba(0,0,0,0.17),0_-1px_15px_-8px_rgba(0,0,0,0.09)] before:bg-[#ff99fd] before:bg-[radial-gradient(at_81%_39%,hsla(327,79%,79%,1)_0px,transparent_50%),radial-gradient(at_11%_72%,hsla(264,64%,79%,1)_0px,transparent_50%),radial-gradient(at_23%_20%,hsla(75,98%,71%,1)_0px,transparent_50%]
+    peer-checked:before:translate-x-[1.5em]"></span>
+</label>
                     
                     {% if current_user.is_authenticated %}
                         <a href="{{ url_for('dashboard') }}" class="block px-4 py-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
@@ -256,6 +258,33 @@
             }
         }
 
+        // Dark mode functionality for toggle switch
+    function toggleDarkModeSwitch(checkbox) {
+        const html = document.documentElement;
+        const isDark = checkbox.checked;
+        if (isDark) {
+            html.classList.add('dark');
+            localStorage.setItem('darkMode', 'true');
+        } else {
+            html.classList.remove('dark');
+            localStorage.setItem('darkMode', 'false');
+        }
+        // Sync both toggles
+        document.getElementById('darkModeToggle').checked = isDark;
+        document.getElementById('darkModeToggleMobile').checked = isDark;
+    }
+
+    // Initialize dark mode on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        const savedDarkMode = localStorage.getItem('darkMode');
+        const html = document.documentElement;
+        const isDark = savedDarkMode === 'true' || (!savedDarkMode && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        html.classList.toggle('dark', isDark);
+        // Set toggle switches
+        document.getElementById('darkModeToggle').checked = isDark;
+        document.getElementById('darkModeToggleMobile').checked = isDark;
+    });
+
         // Initialize dark mode on page load
         document.addEventListener('DOMContentLoaded', function() {
             const savedDarkMode = localStorage.getItem('darkMode');
@@ -289,6 +318,21 @@
                 userMenu.classList.add('hidden');
             }
         });
+
+        function toggleDarkModeSwitch(element) {
+            const isChecked = element.checked;
+            const html = document.documentElement;
+            
+            if (isChecked) {
+                html.classList.add('dark');
+                localStorage.setItem('darkMode', 'true');
+                updateDarkModeIcons(true);
+            } else {
+                html.classList.remove('dark');
+                localStorage.setItem('darkMode', 'false');
+                updateDarkModeIcons(false);
+            }
+        }
     </script>
 
     {% block scripts %}{% endblock %}
