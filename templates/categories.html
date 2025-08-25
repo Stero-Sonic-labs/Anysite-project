@@ -13,17 +13,51 @@
     </div>
 
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <!-- Enhanced Filters Section -->
-        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6 mb-8">
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <!-- Compact Filters -->
+        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4 mb-6">
+            <!-- Search Bar -->
+            {% if search %}
+            <div class="mb-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-700">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                        <span class="text-blue-800 dark:text-blue-200 text-sm font-medium">Search Results for: <span class="font-bold">"{{ search }}"</span></span>
+                    </div>
+                    <button id="clearSearch" class="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-200 text-xs font-medium">
+                        Clear Search
+                    </button>
+                </div>
+            </div>
+            {% endif %}
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
+                <!-- Search Input -->
+                <div class="lg:col-span-2">
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Search</label>
+                    <div class="relative">
+                        <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                        <input
+                            id="searchInput"
+                            type="text"
+                            placeholder="Search tools..."
+                            value="{{ search }}"
+                            class="w-full pl-9 pr-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
+                        >
+                    </div>
+                </div>
+
                 <!-- Category Filter -->
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Category</label>
-                    <select id="categoryFilter" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Category</label>
+                    <select id="categoryFilter" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm">
                         <option value="All">All Categories</option>
                         {% for category in categories %}
                         <option value="{{ category.name }}" {% if selected_category == category.name %}selected{% endif %}>
-                            {{ category.name }} ({{ category.tool_count }})
+                            {{ category.name }}
                         </option>
                         {% endfor %}
                     </select>
@@ -31,8 +65,8 @@
 
                 <!-- Pricing Filter -->
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Pricing</label>
-                    <select id="pricingFilter" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Pricing</label>
+                    <select id="pricingFilter" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm">
                         <option value="All">All Pricing</option>
                         <option value="Free" {% if selected_pricing == 'Free' %}selected{% endif %}>Free</option>
                         <option value="Freemium" {% if selected_pricing == 'Freemium' %}selected{% endif %}>Freemium</option>
@@ -40,97 +74,53 @@
                     </select>
                 </div>
 
-                <!-- API Availability Filter -->
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">API Available</label>
-                    <select id="apiFilter" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
-                        <option value="All">All Tools</option>
-                        <option value="Yes">With API</option>
-                        <option value="No">No API</option>
-                    </select>
-                </div>
-
                 <!-- Sort By -->
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Sort By</label>
-                    <select id="sortBy" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
-                        <option value="popularity" {% if sort_by == 'popularity' %}selected{% endif %}>Popularity</option>
-                        <option value="rating" {% if sort_by == 'rating' %}selected{% endif %}>Rating</option>
-                        <option value="name" {% if sort_by == 'name' %}selected{% endif %}>Name A-Z</option>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Sort</label>
+                    <select id="sortBy" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm">
+                        <option value="popularity" {% if sort_by == 'popularity' %}selected{% endif %}>Popular</option>
+                        <option value="rating" {% if sort_by == 'rating' %}selected{% endif %}>Rated</option>
+                        <option value="name" {% if sort_by == 'name' %}selected{% endif %}>A-Z</option>
                         <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>Newest</option>
                     </select>
                 </div>
-            </div>
 
-            <!-- Additional Filters -->
-            <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-600">
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <!-- Integrations Filter -->
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Integrations</label>
-                        <div class="space-y-2">
-                            <label class="flex items-center">
-                                <input type="checkbox" class="integration-checkbox" value="Zapier" class="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500">
-                                <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">Zapier</span>
-                            </label>
-                            <label class="flex items-center">
-                                <input type="checkbox" class="integration-checkbox" value="Slack" class="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500">
-                                <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">Slack</span>
-                            </label>
-                            <label class="flex items-center">
-                                <input type="checkbox" class="integration-checkbox" value="API" class="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500">
-                                <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">API Access</span>
-                            </label>
-                        </div>
-                    </div>
-
-                    <!-- Features Filter -->
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Key Features</label>
-                        <div class="space-y-2">
-                            <label class="flex items-center">
-                                <input type="checkbox" class="feature-checkbox" value="Free Trial" class="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500">
-                                <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">Free Trial</span>
-                            </label>
-                            <label class="flex items-center">
-                                <input type="checkbox" class="feature-checkbox" value="Team Collaboration" class="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500">
-                                <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">Team Collaboration</span>
-                            </label>
-                            <label class="flex items-center">
-                                <input type="checkbox" class="feature-checkbox" value="Export Options" class="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500">
-                                <span class="ml-2 text-sm text-gray-700 dark:text-gray-300">Export Options</span>
-                            </label>
-                        </div>
-                    </div>
-
-                    <!-- View Toggle -->
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">View</label>
-                        <div class="flex space-x-2">
-                            <button id="gridView" class="px-3 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path>
-                                </svg>
-                            </button>
-                            <button id="listView" class="px-3 py-2 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-lg text-sm font-medium">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path>
-                                </svg>
-                            </button>
-                        </div>
+                <!-- View Toggle -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">View</label>
+                    <div class="flex space-x-1">
+                        <button id="gridView" class="px-2 py-2 bg-blue-600 text-white rounded-lg text-sm">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path>
+                            </svg>
+                        </button>
+                        <button id="listView" class="px-2 py-2 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-lg text-sm">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path>
+                            </svg>
+                        </button>
                     </div>
                 </div>
+            </div>
+
+            <!-- Quick Actions Row -->
+            <div class="mt-4 pt-4 border-t border-gray-200 dark:border-gray-600 flex flex-wrap gap-2">
+                <button id="clearFilters" class="px-3 py-1 text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 border border-blue-200 dark:border-blue-700 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
+                    Clear Filters
+                </button>
+                <button id="showBookmarked" class="px-3 py-1 text-sm text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300 border border-purple-200 dark:border-purple-700 rounded-lg hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors">
+                    Bookmarked
+                </button>
+                <button id="showPopular" class="px-3 py-1 text-sm text-green-600 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300 border border-green-200 dark:border-green-700 rounded-lg hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors">
+                    Popular
+                </button>
             </div>
         </div>
 
         <!-- Results Summary -->
-        <div class="flex items-center justify-between mb-6">
+        <div class="flex items-center justify-between mb-4">
             <div class="text-sm text-gray-600 dark:text-gray-400">
                 Showing <span id="resultCount">{{ tools|length }}</span> tools
-            </div>
-            <div class="flex items-center space-x-4">
-                <button id="clearFilters" class="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">Clear All Filters</button>
-                <button id="saveSearch" class="text-sm text-gray-600 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">Save Search</button>
             </div>
         </div>
 
@@ -237,63 +227,87 @@
 
 {% block scripts %}
 <script>
-// Enhanced Filter Functionality
-document.addEventListener('DOMContentLoaded', function() {
-    const categoryFilter = document.getElementById('categoryFilter');
-    const pricingFilter = document.getElementById('pricingFilter');
-    const apiFilter = document.getElementById('apiFilter');
-    const sortBy = document.getElementById('sortBy');
-    const gridView = document.getElementById('gridView');
-    const listView = document.getElementById('listView');
-    const toolsContainer = document.getElementById('toolsContainer');
-    const clearFilters = document.getElementById('clearFilters');
-    const resultCount = document.getElementById('resultCount');
+    // Enhanced Filter Functionality
+    document.addEventListener('DOMContentLoaded', function() {
+        const searchInput = document.getElementById('searchInput');
+        const clearSearch = document.getElementById('clearSearch');
+        const categoryFilter = document.getElementById('categoryFilter');
+        const pricingFilter = document.getElementById('pricingFilter');
+        const sortBy = document.getElementById('sortBy');
+        const gridView = document.getElementById('gridView');
+        const listView = document.getElementById('listView');
+        const toolsContainer = document.getElementById('toolsContainer');
+        const clearFilters = document.getElementById('clearFilters');
+        const resultCount = document.getElementById('resultCount');
 
-    // View Toggle
-    gridView.addEventListener('click', function() {
-        toolsContainer.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6';
-        gridView.className = 'px-3 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium';
-        listView.className = 'px-3 py-2 bg-gray-200 text-gray-700 rounded-lg text-sm font-medium';
-    });
-
-    listView.addEventListener('click', function() {
-        toolsContainer.className = 'space-y-4';
-        listView.className = 'px-3 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium';
-        gridView.className = 'px-3 py-2 bg-gray-200 text-gray-700 rounded-lg text-sm font-medium';
-        
-        // Update tool cards for list view
-        document.querySelectorAll('.tool-card').forEach(card => {
-            card.className = 'tool-card bg-white rounded-xl border border-gray-100 p-6 hover:shadow-lg transition-all duration-200 hover:border-blue-200 group flex items-center space-x-6';
+        // View Toggle
+        gridView.addEventListener('click', function() {
+            toolsContainer.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6';
+            gridView.className = 'px-2 py-2 bg-blue-600 text-white rounded-lg text-sm';
+            listView.className = 'px-2 py-2 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-lg text-sm';
         });
-    });
 
-    // Filter Change Handler
-    function updateFilters() {
-        const category = categoryFilter.value;
-        const pricing = pricingFilter.value;
-        const api = apiFilter.value;
-        const sort = sortBy.value;
+        listView.addEventListener('click', function() {
+            toolsContainer.className = 'space-y-4';
+            listView.className = 'px-2 py-2 bg-blue-600 text-white rounded-lg text-sm';
+            gridView.className = 'px-2 py-2 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-lg text-sm';
+            
+            // Update tool cards for list view
+            document.querySelectorAll('.tool-card').forEach(card => {
+                card.className = 'tool-card bg-white rounded-xl border border-gray-100 p-6 hover:shadow-lg transition-all duration-200 hover:border-blue-200 group flex items-center space-x-6';
+            });
+        });
 
-        // Build query string
-        const params = new URLSearchParams();
-        if (category !== 'All') params.append('category', category);
-        if (pricing !== 'All') params.append('pricing', pricing);
-        if (api !== 'All') params.append('api', api);
-        if (sort !== 'popularity') params.append('sort', sort);
+        // Filter Change Handler
+        function updateFilters() {
+            const search = searchInput ? searchInput.value : '';
+            const category = categoryFilter.value;
+            const pricing = pricingFilter.value;
+            const sort = sortBy.value;
 
-        // Redirect with new filters
-        window.location.href = `${window.location.pathname}?${params.toString()}`;
-    }
+            // Build query string
+            const params = new URLSearchParams();
+            if (search) params.append('search', search);
+            if (category !== 'All') params.append('category', category);
+            if (pricing !== 'All') params.append('pricing', pricing);
+            if (sort !== 'popularity') params.append('sort', sort);
 
-    categoryFilter.addEventListener('change', updateFilters);
-    pricingFilter.addEventListener('change', updateFilters);
-    apiFilter.addEventListener('change', updateFilters);
-    sortBy.addEventListener('change', updateFilters);
+            // Redirect with new filters
+            window.location.href = `${window.location.pathname}?${params.toString()}`;
+        }
 
-    // Clear Filters
-    clearFilters.addEventListener('click', function() {
-        window.location.href = window.location.pathname;
-    });
+        // Search functionality
+        if (searchInput) {
+            searchInput.addEventListener('input', function() {
+                // Debounce search input
+                clearTimeout(this.searchTimeout);
+                this.searchTimeout = setTimeout(updateFilters, 500);
+            });
+
+            searchInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    updateFilters();
+                }
+            });
+        }
+
+        // Clear search functionality
+        if (clearSearch) {
+            clearSearch.addEventListener('click', function() {
+                if (searchInput) searchInput.value = '';
+                window.location.href = window.location.pathname;
+            });
+        }
+
+        categoryFilter.addEventListener('change', updateFilters);
+        pricingFilter.addEventListener('change', updateFilters);
+        sortBy.addEventListener('change', updateFilters);
+
+        // Clear Filters
+        clearFilters.addEventListener('click', function() {
+            window.location.href = window.location.pathname;
+        });
 
     // Bookmark Functionality
     document.querySelectorAll('.bookmark-btn').forEach(btn => {
@@ -349,41 +363,35 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Save Search Functionality
-    document.getElementById('saveSearch').addEventListener('click', function() {
-        showNotification('Search saved to your dashboard!', 'success');
-    });
-
-    // Notification Helper
-    function showNotification(message, type) {
-        const notification = document.createElement('div');
-        let bgColor = 'bg-blue-500';
-        if (type === 'success') bgColor = 'bg-green-500';
-        else if (type === 'error') bgColor = 'bg-red-500';
-        else if (type === 'warning') bgColor = 'bg-yellow-500';
-        
-        notification.className = `fixed top-4 right-4 px-6 py-3 rounded-lg text-white font-medium z-50 ${bgColor}`;
-        notification.textContent = message;
-        
-        document.body.appendChild(notification);
-        
-        setTimeout(() => {
-            notification.remove();
-        }, 3000);
-    }
-
-    // Integration and Feature Checkboxes
-    document.querySelectorAll('.integration-checkbox, .feature-checkbox').forEach(checkbox => {
-        checkbox.addEventListener('change', function() {
-            // Update result count based on selected filters
-            const checkedFilters = document.querySelectorAll('.integration-checkbox:checked, .feature-checkbox:checked').length;
-            if (checkedFilters > 0) {
-                resultCount.textContent = Math.max(1, {{ tools|length }} - checkedFilters * 2);
-            } else {
-                resultCount.textContent = {{ tools|length }};
-            }
+        // Quick Action Buttons
+        document.getElementById('showBookmarked').addEventListener('click', function() {
+            showNotification('Showing your bookmarked tools...', 'info');
+            // In a real implementation, this would filter to show only bookmarked tools
         });
-    });
+
+        document.getElementById('showPopular').addEventListener('click', function() {
+            showNotification('Showing popular tools...', 'info');
+            // In a real implementation, this would filter to show only popular tools
+        });
+
+        // Notification Helper
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            let bgColor = 'bg-blue-500';
+            if (type === 'success') bgColor = 'bg-green-500';
+            else if (type === 'error') bgColor = 'bg-red-500';
+            else if (type === 'warning') bgColor = 'bg-yellow-500';
+            else if (type === 'info') bgColor = 'bg-blue-500';
+            
+            notification.className = `fixed top-4 right-4 px-6 py-3 rounded-lg text-white font-medium z-50 ${bgColor}`;
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
 });
 </script>
 {% endblock %}

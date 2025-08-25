@@ -121,11 +121,23 @@ def home():
 @app.route('/categories')
 def categories():
     try:
+        search = request.args.get('search', '')
         category_filter = request.args.get('category', 'All')
         pricing_filter = request.args.get('pricing', 'All')
         sort_by = request.args.get('sort', 'popularity')
         
         tools = Tool.query
+        
+        # Apply search filter
+        if search:
+            tools = tools.filter(
+                (Tool.name.contains(search)) |
+                (Tool.description.contains(search)) |
+                (Tool.short_description.contains(search)) |
+                (Tool.category.contains(search)) |
+                (Tool.features.contains(search)) |
+                (Tool.tags.contains(search))
+            )
         
         if category_filter != 'All':
             tools = tools.filter(Tool.category == category_filter)
@@ -143,10 +155,10 @@ def categories():
         categories = Category.query.all()
         
         return render_template('categories.html', tools=tools, categories=categories, 
-                             selected_category=category_filter, selected_pricing=pricing_filter, sort_by=sort_by)
+                             search=search, selected_category=category_filter, selected_pricing=pricing_filter, sort_by=sort_by)
     except Exception as e:
         return render_template('categories.html', tools=[], categories=[], 
-                             selected_category='All', selected_pricing='All', sort_by='popularity')
+                             search='', selected_category='All', selected_pricing='All', sort_by='popularity')
 
 @app.route('/tool/<int:tool_id>')
 def tool_detail(tool_id):
@@ -204,6 +216,8 @@ def prompts():
         search = request.args.get('search', '')
         tool_filter = request.args.get('tool', 'All')
         category_filter = request.args.get('category', 'All')
+        difficulty_filter = request.args.get('difficulty', 'All')
+        author_filter = request.args.get('author', 'All')
         sort_by = request.args.get('sort', 'popular')
         
         prompts = Prompt.query
@@ -211,12 +225,24 @@ def prompts():
         if search:
             prompts = prompts.filter(
                 (Prompt.title.contains(search)) |
-                (Prompt.content.contains(search))
+                (Prompt.content.contains(search)) |
+                (Prompt.tags.contains(search))
             )
         if tool_filter != 'All':
             prompts = prompts.filter(Prompt.tool == tool_filter)
         if category_filter != 'All':
             prompts = prompts.filter(Prompt.category == category_filter)
+        if difficulty_filter != 'All':
+            # This would require adding a difficulty field to the Prompt model
+            # For now, we'll filter based on content length as a proxy
+            if difficulty_filter == 'Beginner':
+                prompts = prompts.filter(db.func.length(Prompt.content) <= 200)
+            elif difficulty_filter == 'Intermediate':
+                prompts = prompts.filter(db.func.length(Prompt.content) > 200, db.func.length(Prompt.content) <= 500)
+            elif difficulty_filter == 'Advanced':
+                prompts = prompts.filter(db.func.length(Prompt.content) > 500)
+        if author_filter != 'All':
+            prompts = prompts.join(User).filter(User.username == author_filter)
         
         if sort_by == 'popular':
             prompts = prompts.order_by((Prompt.upvotes - Prompt.downvotes).desc())
@@ -224,14 +250,32 @@ def prompts():
             prompts = prompts.order_by(Prompt.created_at.desc())
         elif sort_by == 'title':
             prompts = prompts.order_by(Prompt.title)
+        elif sort_by == 'rating':
+            prompts = prompts.order_by((Prompt.upvotes - Prompt.downvotes).desc())
+        elif sort_by == 'likes':
+            prompts = prompts.order_by(Prompt.likes.desc())
         
         prompts = prompts.all()
         
+        # Get unique values for filter dropdowns
+        tools = db.session.query(Prompt.tool).distinct().all()
+        tools = [tool[0] for tool in tools if tool[0]]
+        
+        categories = db.session.query(Prompt.category).distinct().all()
+        categories = [cat[0] for cat in categories if cat[0]]
+        
+        authors = db.session.query(User.username).join(Prompt).distinct().all()
+        authors = [author[0] for author in authors if author[0]]
+        
         return render_template('prompts.html', prompts=prompts, search=search, 
-                             selected_tool=tool_filter, selected_category=category_filter, sort_by=sort_by)
+                             selected_tool=tool_filter, selected_category=category_filter, 
+                             selected_difficulty=difficulty_filter, selected_author=author_filter,
+                             sort_by=sort_by, tools=tools, categories=categories, authors=authors)
     except Exception as e:
         return render_template('prompts.html', prompts=[], search='', 
-                             selected_tool='All', selected_category='All', sort_by='popular')
+                             selected_tool='All', selected_category='All', 
+                             selected_difficulty='All', selected_author='All',
+                             sort_by='popular', tools=[], categories=[], authors=[])
 
 @app.route('/community')
 def community():
@@ -781,18 +825,44 @@ def mark_notification_read(notification_id):
 @app.route('/api/search/suggestions')
 def search_suggestions():
     query = request.args.get('q', '').lower()
-    # In a real app, this would search database
-    suggestions = [
-        'ChatGPT - AI writing assistant',
-        'Midjourney - AI image generation',
-        'GitHub Copilot - AI coding assistant',
-        'Copy.ai - AI copywriting tool',
-        'Notion AI - AI productivity assistant',
-        'Perplexity AI - AI search engine'
-    ]
     
-    filtered = [s for s in suggestions if query in s.lower()]
-    return jsonify(filtered[:5])
+    # Search in tools database
+    tools = Tool.query.filter(
+        (Tool.name.contains(query)) |
+        (Tool.description.contains(query)) |
+        (Tool.category.contains(query))
+    ).limit(5).all()
+    
+    # Search in prompts database
+    prompts = Prompt.query.filter(
+        (Prompt.title.contains(query)) |
+        (Prompt.content.contains(query)) |
+        (Prompt.tool.contains(query))
+    ).limit(3).all()
+    
+    suggestions = []
+    
+    # Add tool suggestions
+    for tool in tools:
+        suggestions.append(f"{tool.name} - {tool.short_description}")
+    
+    # Add prompt suggestions
+    for prompt in prompts:
+        suggestions.append(f"{prompt.title} - {prompt.tool} prompt")
+    
+    # If no database results, fall back to static suggestions
+    if not suggestions:
+        static_suggestions = [
+            'ChatGPT - AI writing assistant',
+            'Midjourney - AI image generation',
+            'GitHub Copilot - AI coding assistant',
+            'Copy.ai - AI copywriting tool',
+            'Notion AI - AI productivity assistant',
+            'Perplexity AI - AI search engine'
+        ]
+        suggestions = [s for s in static_suggestions if query in s.lower()]
+    
+    return jsonify(suggestions[:8])
 
 @app.route('/api/test/prompt', methods=['POST'])
 def test_prompt():
