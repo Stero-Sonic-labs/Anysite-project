@@ -78,6 +78,7 @@
                 <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Sort</label>
                     <select id="sortBy" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm">
+                        <option value="relevance" {% if sort_by == 'relevance' %}selected{% endif %}>Relevance</option>
                         <option value="popularity" {% if sort_by == 'popularity' %}selected{% endif %}>Popular</option>
                         <option value="rating" {% if sort_by == 'rating' %}selected{% endif %}>Rated</option>
                         <option value="name" {% if sort_by == 'name' %}selected{% endif %}>A-Z</option>
@@ -213,12 +214,52 @@
             {% endfor %}
         </div>
 
-        <!-- Load More Button -->
-        {% if tools|length >= 12 %}
-        <div class="text-center mt-8">
-            <button id="loadMore" class="px-6 py-3 bg-gray-100 text-gray-700 font-medium rounded-lg hover:bg-gray-200 transition-colors">
-                Load More Tools
-            </button>
+        <!-- Pagination -->
+        {% if pagination and pagination.pages > 1 %}
+        <div class="mt-8 flex items-center justify-center">
+            <nav class="flex items-center space-x-2">
+                <!-- Previous Page -->
+                {% if pagination.has_prev %}
+                <a href="{{ url_for('categories', page=pagination.prev_num, search=search, category=selected_category, pricing=selected_pricing, sort=sort_by) }}" 
+                   class="px-3 py-2 text-sm font-medium text-gray-500 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">
+                    Previous
+                </a>
+                {% else %}
+                <span class="px-3 py-2 text-sm font-medium text-gray-300 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg cursor-not-allowed">
+                    Previous
+                </span>
+                {% endif %}
+                
+                <!-- Page Numbers -->
+                {% for page_num in pagination.iter_pages(left_edge=2, left_current=2, right_current=3, right_edge=2) %}
+                    {% if page_num %}
+                        {% if page_num != pagination.page %}
+                        <a href="{{ url_for('categories', page=page_num, search=search, category=selected_category, pricing=selected_pricing, sort=sort_by) }}" 
+                           class="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">
+                            {{ page_num }}
+                        </a>
+                        {% else %}
+                        <span class="px-3 py-2 text-sm font-medium text-white bg-blue-600 border border-blue-600 rounded-lg">
+                            {{ page_num }}
+                        </span>
+                        {% endif %}
+                    {% else %}
+                        <span class="px-3 py-2 text-sm font-medium text-gray-500">...</span>
+                    {% endif %}
+                {% endfor %}
+                
+                <!-- Next Page -->
+                {% if pagination.has_next %}
+                <a href="{{ url_for('categories', page=pagination.next_num, search=search, category=selected_category, pricing=selected_pricing, sort=sort_by) }}" 
+                   class="px-3 py-2 text-sm font-medium text-gray-500 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">
+                    Next
+                </a>
+                {% else %}
+                <span class="px-3 py-2 text-sm font-medium text-gray-300 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg cursor-not-allowed">
+                    Next
+                </span>
+                {% endif %}
+            </nav>
         </div>
         {% endif %}
     </div>

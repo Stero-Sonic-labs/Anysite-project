@@ -447,13 +447,13 @@
 const searchInput = document.getElementById('searchInput');
 const searchSuggestions = document.getElementById('searchSuggestions');
 
-// Function to perform search
-function performSearch(query) {
-    if (query.trim()) {
-        // Redirect to categories page with search parameter
-        window.location.href = `/categories?search=${encodeURIComponent(query.trim())}`;
+    // Function to perform search
+    function performSearch(query) {
+        if (query.trim()) {
+            // Redirect to dedicated search page
+            window.location.href = `/search?q=${encodeURIComponent(query.trim())}`;
+        }
     }
-}
 
 // Handle search input
 searchInput.addEventListener('input', function() {

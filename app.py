@@ -125,40 +125,579 @@ def categories():
         category_filter = request.args.get('category', 'All')
         pricing_filter = request.args.get('pricing', 'All')
         sort_by = request.args.get('sort', 'popularity')
+        page = request.args.get('page', 1, type=int)
+        per_page = 12
         
         tools = Tool.query
         
-        # Apply search filter
+        # Apply advanced search filter
         if search:
-            tools = tools.filter(
-                (Tool.name.contains(search)) |
-                (Tool.description.contains(search)) |
-                (Tool.short_description.contains(search)) |
-                (Tool.category.contains(search)) |
-                (Tool.features.contains(search)) |
-                (Tool.tags.contains(search))
-            )
+            search_terms = search.split()
+            search_conditions = []
+            
+            for term in search_terms:
+                term_condition = (
+                    Tool.name.ilike(f'%{term}%') |
+                    Tool.description.ilike(f'%{term}%') |
+                    Tool.short_description.ilike(f'%{term}%') |
+                    Tool.category.ilike(f'%{term}%') |
+                    Tool.features.ilike(f'%{term}%') |
+                    Tool.tags.ilike(f'%{term}%')
+                )
+                search_conditions.append(term_condition)
+            
+            # Combine all search terms with AND logic
+            if search_conditions:
+                tools = tools.filter(db.and_(*search_conditions))
         
+        # Apply filters
         if category_filter != 'All':
             tools = tools.filter(Tool.category == category_filter)
         if pricing_filter != 'All':
             tools = tools.filter(Tool.pricing == pricing_filter)
         
+        # Apply sorting with ranking
         if sort_by == 'popularity':
-            tools = tools.order_by(Tool.review_count.desc())
+            tools = tools.order_by(Tool.review_count.desc(), Tool.rating.desc())
         elif sort_by == 'rating':
-            tools = tools.order_by(Tool.rating.desc())
+            tools = tools.order_by(Tool.rating.desc(), Tool.review_count.desc())
         elif sort_by == 'name':
-            tools = tools.order_by(Tool.name)
+            tools = tools.order_by(Tool.name.asc())
+        elif sort_by == 'newest':
+            tools = tools.order_by(Tool.id.desc())
+        elif sort_by == 'relevance' and search:
+            # Custom relevance scoring for search results
+            tools = tools.order_by(
+                db.case(
+                    (Tool.name.ilike(f'%{search}%'), 100),
+                    (Tool.short_description.ilike(f'%{search}%'), 80),
+                    (Tool.description.ilike(f'%{search}%'), 60),
+                    (Tool.category.ilike(f'%{search}%'), 40),
+                    else_=20
+                ).desc(),
+                Tool.rating.desc()
+            )
         
-        tools = tools.all()
+        # Pagination
+        pagination = tools.paginate(page=page, per_page=per_page, error_out=False)
+        tools = pagination.items
+        
         categories = Category.query.all()
         
-        return render_template('categories.html', tools=tools, categories=categories, 
-                             search=search, selected_category=category_filter, selected_pricing=pricing_filter, sort_by=sort_by)
+        return render_template('categories.html', 
+                             tools=tools, 
+                             categories=categories, 
+                             search=search, 
+                             selected_category=category_filter, 
+                             selected_pricing=pricing_filter, 
+                             sort_by=sort_by,
+                             pagination=pagination)
     except Exception as e:
         return render_template('categories.html', tools=[], categories=[], 
                              search='', selected_category='All', selected_pricing='All', sort_by='popularity')
+
+@app.route('/search')
+def search():
+    """Dedicated search page with advanced functionality"""
+    try:
+        query = request.args.get('q', '')
+        search_type = request.args.get('type', 'tools')  # tools, prompts, posts, all
+        category_filter = request.args.get('category', 'All')
+        pricing_filter = request.args.get('pricing', 'All')
+        sort_by = request.args.get('sort', 'relevance')
+        page = request.args.get('page', 1, type=int)
+        per_page = 12
+        
+        results = {
+            'tools': [],
+            'prompts': [],
+            'posts': [],
+            'total_results': 0
+        }
+        
+        if query:
+            # Search tools
+            if search_type in ['tools', 'all']:
+                tools_query = Tool.query
+                
+                # Apply search filter
+                search_terms = query.split()
+                search_conditions = []
+                
+                for term in search_terms:
+                    term_condition = (
+                        Tool.name.ilike(f'%{term}%') |
+                        Tool.description.ilike(f'%{term}%') |
+                        Tool.short_description.ilike(f'%{term}%') |
+                        Tool.category.ilike(f'%{term}%') |
+                        Tool.features.ilike(f'%{term}%') |
+                        Tool.tags.ilike(f'%{term}%')
+                    )
+                    search_conditions.append(term_condition)
+                
+                if search_conditions:
+                    tools_query = tools_query.filter(db.and_(*search_conditions))
+                
+                # Apply filters
+                if category_filter != 'All':
+                    tools_query = tools_query.filter(Tool.category == category_filter)
+                if pricing_filter != 'All':
+                    tools_query = tools_query.filter(Tool.pricing == pricing_filter)
+                
+                # Apply sorting
+                if sort_by == 'relevance':
+                    tools_query = tools_query.order_by(
+                        db.case(
+                            (Tool.name.ilike(f'%{query}%'), 100),
+                            (Tool.short_description.ilike(f'%{query}%'), 80),
+                            (Tool.description.ilike(f'%{query}%'), 60),
+                            (Tool.category.ilike(f'%{query}%'), 40),
+                            else_=20
+                        ).desc(),
+                        Tool.rating.desc()
+                    )
+                elif sort_by == 'popularity':
+                    tools_query = tools_query.order_by(Tool.review_count.desc(), Tool.rating.desc())
+                elif sort_by == 'rating':
+                    tools_query = tools_query.order_by(Tool.rating.desc(), Tool.review_count.desc())
+                elif sort_by == 'name':
+                    tools_query = tools_query.order_by(Tool.name.asc())
+                
+                results['tools'] = tools_query.limit(per_page).all()
+            
+            # Search prompts
+            if search_type in ['prompts', 'all']:
+                prompts_query = Prompt.query
+                
+                search_terms = query.split()
+                search_conditions = []
+                
+                for term in search_terms:
+                    term_condition = (
+                        Prompt.title.ilike(f'%{term}%') |
+                        Prompt.content.ilike(f'%{term}%') |
+                        Prompt.tool.ilike(f'%{term}%') |
+                        Prompt.category.ilike(f'%{term}%') |
+                        Prompt.tags.ilike(f'%{term}%')
+                    )
+                    search_conditions.append(term_condition)
+                
+                if search_conditions:
+                    prompts_query = prompts_query.filter(db.and_(*search_conditions))
+                
+                if sort_by == 'relevance':
+                    prompts_query = prompts_query.order_by(
+                        db.case(
+                            (Prompt.title.ilike(f'%{query}%'), 100),
+                            (Prompt.content.ilike(f'%{query}%'), 80),
+                            (Prompt.tool.ilike(f'%{query}%'), 60),
+                            (Prompt.category.ilike(f'%{query}%'), 40),
+                            else_=20
+                        ).desc(),
+                        Prompt.upvotes.desc()
+                    )
+                elif sort_by == 'popularity':
+                    prompts_query = prompts_query.order_by(Prompt.upvotes.desc())
+                elif sort_by == 'newest':
+                    prompts_query = prompts_query.order_by(Prompt.created_at.desc())
+                
+                results['prompts'] = prompts_query.limit(per_page).all()
+            
+            # Search posts
+            if search_type in ['posts', 'all']:
+                posts_query = Post.query
+                
+                search_terms = query.split()
+                search_conditions = []
+                
+                for term in search_terms:
+                    term_condition = (
+                        Post.title.ilike(f'%{term}%') |
+                        Post.content.ilike(f'%{term}%') |
+                        Post.tags.ilike(f'%{term}%')
+                    )
+                    search_conditions.append(term_condition)
+                
+                if search_conditions:
+                    posts_query = posts_query.filter(db.and_(*search_conditions))
+                
+                if sort_by == 'relevance':
+                    posts_query = posts_query.order_by(
+                        db.case(
+                            (Post.title.ilike(f'%{query}%'), 100),
+                            (Post.content.ilike(f'%{query}%'), 80),
+                            else_=20
+                        ).desc(),
+                        Post.upvotes.desc()
+                    )
+                elif sort_by == 'popularity':
+                    posts_query = posts_query.order_by(Post.upvotes.desc())
+                elif sort_by == 'newest':
+                    posts_query = posts_query.order_by(Post.created_at.desc())
+                
+                results['posts'] = posts_query.limit(per_page).all()
+            
+            # Calculate total results
+            results['total_results'] = len(results['tools']) + len(results['prompts']) + len(results['posts'])
+        
+        categories = Category.query.all()
+        
+        return render_template('search.html', 
+                             query=query,
+                             search_type=search_type,
+                             results=results,
+                             categories=categories,
+                             category_filter=category_filter,
+                             pricing_filter=pricing_filter,
+                             sort_by=sort_by)
+    except Exception as e:
+        return render_template('search.html', 
+                             query='',
+                             search_type='tools',
+                             results={'tools': [], 'prompts': [], 'posts': [], 'total_results': 0},
+                             categories=[],
+                             category_filter='All',
+                             pricing_filter='All',
+                             sort_by='relevance')
+
+@app.route('/api/search')
+def api_search():
+    """API endpoint for search functionality"""
+    try:
+        query = request.args.get('q', '')
+        search_type = request.args.get('type', 'tools')
+        category_filter = request.args.get('category', 'All')
+        pricing_filter = request.args.get('pricing', 'All')
+        sort_by = request.args.get('sort', 'relevance')
+        limit = request.args.get('limit', 10, type=int)
+        
+        results = []
+        
+        if query:
+            if search_type == 'tools':
+                tools_query = Tool.query
+                
+                # Apply search filter
+                search_terms = query.split()
+                search_conditions = []
+                
+                for term in search_terms:
+                    term_condition = (
+                        Tool.name.ilike(f'%{term}%') |
+                        Tool.description.ilike(f'%{term}%') |
+                        Tool.short_description.ilike(f'%{term}%') |
+                        Tool.category.ilike(f'%{term}%') |
+                        Tool.features.ilike(f'%{term}%') |
+                        Tool.tags.ilike(f'%{term}%')
+                    )
+                    search_conditions.append(term_condition)
+                
+                if search_conditions:
+                    tools_query = tools_query.filter(db.and_(*search_conditions))
+                
+                # Apply filters
+                if category_filter != 'All':
+                    tools_query = tools_query.filter(Tool.category == category_filter)
+                if pricing_filter != 'All':
+                    tools_query = tools_query.filter(Tool.pricing == pricing_filter)
+                
+                # Apply sorting with relevance scoring
+                if sort_by == 'relevance':
+                    tools_query = tools_query.order_by(
+                        db.case(
+                            (Tool.name.ilike(f'%{query}%'), 100),
+                            (Tool.short_description.ilike(f'%{query}%'), 80),
+                            (Tool.description.ilike(f'%{query}%'), 60),
+                            (Tool.category.ilike(f'%{query}%'), 40),
+                            else_=20
+                        ).desc(),
+                        Tool.rating.desc()
+                    )
+                elif sort_by == 'popularity':
+                    tools_query = tools_query.order_by(Tool.review_count.desc(), Tool.rating.desc())
+                elif sort_by == 'rating':
+                    tools_query = tools_query.order_by(Tool.rating.desc(), Tool.review_count.desc())
+                elif sort_by == 'name':
+                    tools_query = tools_query.order_by(Tool.name.asc())
+                
+                tools = tools_query.limit(limit).all()
+                
+                for tool in tools:
+                    # Calculate relevance score
+                    relevance_score = 0
+                    if query.lower() in tool.name.lower():
+                        relevance_score += 100
+                    if query.lower() in tool.short_description.lower():
+                        relevance_score += 80
+                    if query.lower() in tool.description.lower():
+                        relevance_score += 60
+                    if query.lower() in tool.category.lower():
+                        relevance_score += 40
+                    
+                    results.append({
+                        'id': tool.id,
+                        'name': tool.name,
+                        'description': tool.short_description,
+                        'logo': tool.logo,
+                        'category': tool.category,
+                        'pricing': tool.pricing,
+                        'rating': tool.rating,
+                        'review_count': tool.review_count,
+                        'relevance_score': relevance_score,
+                        'type': 'tool'
+                    })
+            
+            elif search_type == 'prompts':
+                prompts_query = Prompt.query
+                
+                search_terms = query.split()
+                search_conditions = []
+                
+                for term in search_terms:
+                    term_condition = (
+                        Prompt.title.ilike(f'%{term}%') |
+                        Prompt.content.ilike(f'%{term}%') |
+                        Prompt.tool.ilike(f'%{term}%') |
+                        Prompt.category.ilike(f'%{term}%') |
+                        Prompt.tags.ilike(f'%{term}%')
+                    )
+                    search_conditions.append(term_condition)
+                
+                if search_conditions:
+                    prompts_query = prompts_query.filter(db.and_(*search_conditions))
+                
+                if sort_by == 'relevance':
+                    prompts_query = prompts_query.order_by(
+                        db.case(
+                            (Prompt.title.ilike(f'%{query}%'), 100),
+                            (Prompt.content.ilike(f'%{query}%'), 80),
+                            (Prompt.tool.ilike(f'%{query}%'), 60),
+                            (Prompt.category.ilike(f'%{query}%'), 40),
+                            else_=20
+                        ).desc(),
+                        Prompt.upvotes.desc()
+                    )
+                elif sort_by == 'popularity':
+                    prompts_query = prompts_query.order_by(Prompt.upvotes.desc())
+                elif sort_by == 'newest':
+                    prompts_query = prompts_query.order_by(Prompt.created_at.desc())
+                
+                prompts = prompts_query.limit(limit).all()
+                
+                for prompt in prompts:
+                    relevance_score = 0
+                    if query.lower() in prompt.title.lower():
+                        relevance_score += 100
+                    if query.lower() in prompt.content.lower():
+                        relevance_score += 80
+                    if query.lower() in prompt.tool.lower():
+                        relevance_score += 60
+                    if query.lower() in prompt.category.lower():
+                        relevance_score += 40
+                    
+                    results.append({
+                        'id': prompt.id,
+                        'title': prompt.title,
+                        'content': prompt.content[:200] + '...' if len(prompt.content) > 200 else prompt.content,
+                        'tool': prompt.tool,
+                        'category': prompt.category,
+                        'upvotes': prompt.upvotes,
+                        'author': prompt.author.username,
+                        'relevance_score': relevance_score,
+                        'type': 'prompt'
+                    })
+        
+        # Sort by relevance score if not already sorted
+        if sort_by == 'relevance':
+            results.sort(key=lambda x: x['relevance_score'], reverse=True)
+        
+        return jsonify({
+            'success': True,
+            'query': query,
+            'results': results,
+            'total_results': len(results)
+        })
+    
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e),
+            'results': [],
+            'total_results': 0
+        }), 500
+
+@app.route('/api/search/suggestions')
+def search_suggestions():
+    """Get search suggestions for autocomplete"""
+    try:
+        query = request.args.get('q', '').lower()
+        limit = request.args.get('limit', 8, type=int)
+        
+        suggestions = []
+        
+        if query:
+            # Search in tools
+            tools = Tool.query.filter(
+                (Tool.name.ilike(f'%{query}%')) |
+                (Tool.short_description.ilike(f'%{query}%')) |
+                (Tool.category.ilike(f'%{query}%'))
+            ).limit(limit // 2).all()
+            
+            for tool in tools:
+                suggestions.append(f"{tool.name} - {tool.category}")
+            
+            # Search in prompts
+            prompts = Prompt.query.filter(
+                (Prompt.title.ilike(f'%{query}%')) |
+                (Prompt.tool.ilike(f'%{query}%')) |
+                (Prompt.category.ilike(f'%{query}%'))
+            ).limit(limit // 2).all()
+            
+            for prompt in prompts:
+                suggestions.append(f"{prompt.title} - {prompt.tool} prompt")
+            
+            # If no database results, fall back to static suggestions
+            if not suggestions:
+                static_suggestions = [
+                    'ChatGPT - AI writing assistant',
+                    'Midjourney - AI image generation',
+                    'GitHub Copilot - AI coding assistant',
+                    'Copy.ai - AI copywriting tool',
+                    'Notion AI - AI productivity assistant',
+                    'Perplexity AI - AI search engine',
+                    'Stable Diffusion - AI image generation',
+                    'Jasper - AI content creation'
+                ]
+                suggestions = [s for s in static_suggestions if query in s.lower()]
+        
+        return jsonify(suggestions[:limit])
+    
+    except Exception as e:
+        return jsonify([])
+
+@app.route('/api/search/advanced')
+def advanced_search():
+    """Advanced search with multiple filters and faceted search"""
+    try:
+        query = request.args.get('q', '')
+        search_type = request.args.get('type', 'all')
+        categories = request.args.getlist('categories[]')
+        pricing_options = request.args.getlist('pricing[]')
+        rating_min = request.args.get('rating_min', 0, type=float)
+        rating_max = request.args.get('rating_max', 5, type=float)
+        sort_by = request.args.get('sort', 'relevance')
+        page = request.args.get('page', 1, type=int)
+        per_page = request.args.get('per_page', 20, type=int)
+        
+        results = {
+            'tools': [],
+            'prompts': [],
+            'posts': [],
+            'facets': {
+                'categories': {},
+                'pricing': {},
+                'rating_ranges': {}
+            },
+            'total_results': 0
+        }
+        
+        if query or categories or pricing_options:
+            # Search tools
+            if search_type in ['tools', 'all']:
+                tools_query = Tool.query
+                
+                # Apply text search
+                if query:
+                    search_terms = query.split()
+                    search_conditions = []
+                    
+                    for term in search_terms:
+                        term_condition = (
+                            Tool.name.ilike(f'%{term}%') |
+                            Tool.description.ilike(f'%{term}%') |
+                            Tool.short_description.ilike(f'%{term}%') |
+                            Tool.category.ilike(f'%{term}%') |
+                            Tool.features.ilike(f'%{term}%') |
+                            Tool.tags.ilike(f'%{term}%')
+                        )
+                        search_conditions.append(term_condition)
+                    
+                    if search_conditions:
+                        tools_query = tools_query.filter(db.and_(*search_conditions))
+                
+                # Apply filters
+                if categories:
+                    tools_query = tools_query.filter(Tool.category.in_(categories))
+                if pricing_options:
+                    tools_query = tools_query.filter(Tool.pricing.in_(pricing_options))
+                if rating_min > 0:
+                    tools_query = tools_query.filter(Tool.rating >= rating_min)
+                if rating_max < 5:
+                    tools_query = tools_query.filter(Tool.rating <= rating_max)
+                
+                # Apply sorting
+                if sort_by == 'relevance' and query:
+                    tools_query = tools_query.order_by(
+                        db.case(
+                            (Tool.name.ilike(f'%{query}%'), 100),
+                            (Tool.short_description.ilike(f'%{query}%'), 80),
+                            (Tool.description.ilike(f'%{query}%'), 60),
+                            (Tool.category.ilike(f'%{query}%'), 40),
+                            else_=20
+                        ).desc(),
+                        Tool.rating.desc()
+                    )
+                elif sort_by == 'popularity':
+                    tools_query = tools_query.order_by(Tool.review_count.desc(), Tool.rating.desc())
+                elif sort_by == 'rating':
+                    tools_query = tools_query.order_by(Tool.rating.desc(), Tool.review_count.desc())
+                elif sort_by == 'name':
+                    tools_query = tools_query.order_by(Tool.name.asc())
+                elif sort_by == 'newest':
+                    tools_query = tools_query.order_by(Tool.id.desc())
+                
+                # Pagination
+                pagination = tools_query.paginate(page=page, per_page=per_page, error_out=False)
+                results['tools'] = pagination.items
+                
+                # Calculate facets
+                all_tools = Tool.query.all()
+                for tool in all_tools:
+                    # Category facets
+                    if tool.category not in results['facets']['categories']:
+                        results['facets']['categories'][tool.category] = 0
+                    results['facets']['categories'][tool.category] += 1
+                    
+                    # Pricing facets
+                    if tool.pricing not in results['facets']['pricing']:
+                        results['facets']['pricing'][tool.pricing] = 0
+                    results['facets']['pricing'][tool.pricing] += 1
+                    
+                    # Rating range facets
+                    rating_range = f"{int(tool.rating)}-{int(tool.rating) + 1}"
+                    if rating_range not in results['facets']['rating_ranges']:
+                        results['facets']['rating_ranges'][rating_range] = 0
+                    results['facets']['rating_ranges'][rating_range] += 1
+        
+        results['total_results'] = len(results['tools']) + len(results['prompts']) + len(results['posts'])
+        
+        return jsonify({
+            'success': True,
+            'results': results,
+            'pagination': {
+                'page': page,
+                'per_page': per_page,
+                'total': pagination.total if 'pagination' in locals() else 0,
+                'pages': pagination.pages if 'pagination' in locals() else 0
+            }
+        })
+    
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e),
+            'results': {'tools': [], 'prompts': [], 'posts': [], 'facets': {}, 'total_results': 0}
+        }), 500
 
 @app.route('/tool/<int:tool_id>')
 def tool_detail(tool_id):
@@ -821,48 +1360,6 @@ def mark_notification_read(notification_id):
         return jsonify({'success': True, 'message': 'Notification marked as read'})
     
     return jsonify({'success': False, 'message': 'Notification not found'}), 404
-
-@app.route('/api/search/suggestions')
-def search_suggestions():
-    query = request.args.get('q', '').lower()
-    
-    # Search in tools database
-    tools = Tool.query.filter(
-        (Tool.name.contains(query)) |
-        (Tool.description.contains(query)) |
-        (Tool.category.contains(query))
-    ).limit(5).all()
-    
-    # Search in prompts database
-    prompts = Prompt.query.filter(
-        (Prompt.title.contains(query)) |
-        (Prompt.content.contains(query)) |
-        (Prompt.tool.contains(query))
-    ).limit(3).all()
-    
-    suggestions = []
-    
-    # Add tool suggestions
-    for tool in tools:
-        suggestions.append(f"{tool.name} - {tool.short_description}")
-    
-    # Add prompt suggestions
-    for prompt in prompts:
-        suggestions.append(f"{prompt.title} - {prompt.tool} prompt")
-    
-    # If no database results, fall back to static suggestions
-    if not suggestions:
-        static_suggestions = [
-            'ChatGPT - AI writing assistant',
-            'Midjourney - AI image generation',
-            'GitHub Copilot - AI coding assistant',
-            'Copy.ai - AI copywriting tool',
-            'Notion AI - AI productivity assistant',
-            'Perplexity AI - AI search engine'
-        ]
-        suggestions = [s for s in static_suggestions if query in s.lower()]
-    
-    return jsonify(suggestions[:8])
 
 @app.route('/api/test/prompt', methods=['POST'])
 def test_prompt():
