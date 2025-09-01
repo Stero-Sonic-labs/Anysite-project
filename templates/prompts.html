@@ -151,7 +151,7 @@
                         </svg>
                     </button>
                     {% else %}
-                    <button class="text-gray-400 hover:text-red-500 transition-colors bookmark-prompt-login" title="Login to bookmark this prompt" onclick="window.location.href='{{ url_for('login') }}'">
+                    <button class="text-gray-400 hover:text-red-500 transition-colors bookmark-prompt-login" title="Login to bookmark this prompt" data-login-url="{{ url_for('login') }}">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path>
                         </svg>
@@ -188,7 +188,7 @@
                                  </svg>
                              </button>
                              {% else %}
-                             <button class="like-prompt-login text-gray-400 hover:text-red-500 transition-colors" title="Login to like this prompt" onclick="window.location.href='{{ url_for('login') }}'">
+                             <button class="like-prompt-login text-gray-400 hover:text-red-500 transition-colors" title="Login to like this prompt" data-login-url="{{ url_for('login') }}">
                                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
                                  </svg>
@@ -607,9 +607,10 @@ document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('.like-prompt-login').forEach(btn => {
         btn.addEventListener('click', function(e) {
             e.preventDefault();
+            const loginUrl = this.dataset.loginUrl;
             showNotification('Please log in to like prompts', 'info');
             setTimeout(() => {
-                window.location.href = '/login';
+                window.location.href = loginUrl;
             }, 1500);
         });
     });
@@ -618,9 +619,10 @@ document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('.bookmark-prompt-login').forEach(btn => {
         btn.addEventListener('click', function(e) {
             e.preventDefault();
+            const loginUrl = this.dataset.loginUrl;
             showNotification('Please log in to bookmark prompts', 'info');
             setTimeout(() => {
-                window.location.href = '/login';
+                window.location.href = loginUrl;
             }, 1500);
         });
     });
@@ -661,150 +663,210 @@ document.addEventListener('DOMContentLoaded', function() {
             const promptContent = this.dataset.promptContent;
             const tool = this.dataset.tool;
             
-            // Define tool URLs and selectors
+            // Define tool URLs and configurations
             const toolConfigs = {
                 'ChatGPT': {
                     url: 'https://chat.openai.com/',
-                    selector: 'textarea[placeholder*="Message"], textarea[placeholder*="Send a message"], .markdown-editor textarea',
-                    delay: 2000,
+                    name: 'ChatGPT',
+                    instructions: 'Click in the message box and press Ctrl+V to paste',
                     supportsUrlParams: false
                 },
                 'Claude': {
                     url: 'https://claude.ai/',
-                    selector: 'textarea[placeholder*="Message"], textarea[placeholder*="Send a message"], .chat-input textarea',
-                    delay: 2000,
+                    name: 'Claude',
+                    instructions: 'Click in the message box and press Ctrl+V to paste',
                     supportsUrlParams: false
                 },
                 'Midjourney': {
                     url: 'https://www.midjourney.com/app/',
-                    selector: 'input[placeholder*="prompt"], textarea[placeholder*="prompt"], .prompt-input',
-                    delay: 3000,
+                    name: 'Midjourney',
+                    instructions: 'Click in the prompt box and press Ctrl+V to paste',
                     supportsUrlParams: false
                 },
                 'DALL-E': {
                     url: 'https://labs.openai.com/',
-                    selector: 'input[placeholder*="prompt"], textarea[placeholder*="prompt"], .prompt-input',
-                    delay: 2000,
+                    name: 'DALL-E',
+                    instructions: 'Click in the prompt box and press Ctrl+V to paste',
                     supportsUrlParams: false
                 },
                 'Stable Diffusion': {
                     url: 'https://stability.ai/',
-                    selector: 'input[placeholder*="prompt"], textarea[placeholder*="prompt"], .prompt-input',
-                    delay: 2000,
+                    name: 'Stable Diffusion',
+                    instructions: 'Click in the prompt box and press Ctrl+V to paste',
                     supportsUrlParams: false
                 },
                 'Bard': {
                     url: 'https://bard.google.com/',
-                    selector: 'textarea[placeholder*="Message"], textarea[placeholder*="Send"], .chat-input textarea',
-                    delay: 2000,
+                    name: 'Google Bard',
+                    instructions: 'Click in the message box and press Ctrl+V to paste',
                     supportsUrlParams: false
                 },
                 'Bing Chat': {
                     url: 'https://www.bing.com/chat',
-                    selector: 'textarea[placeholder*="Message"], textarea[placeholder*="Ask"], .chat-input textarea',
-                    delay: 2000,
+                    name: 'Bing Chat',
+                    instructions: 'Click in the message box and press Ctrl+V to paste',
                     supportsUrlParams: false
+                },
+                'Perplexity': {
+                    url: `https://www.perplexity.ai/?q=${encodeURIComponent(promptContent)}`,
+                    name: 'Perplexity AI',
+                    instructions: 'Your prompt has been added to the URL! Just press Enter to search.',
+                    supportsUrlParams: true
+                },
+                'You.com': {
+                    url: `https://you.com/search?q=${encodeURIComponent(promptContent)}`,
+                    name: 'You.com',
+                    instructions: 'Your prompt has been added to the URL! Just press Enter to search.',
+                    supportsUrlParams: true
                 }
             };
             
             const config = toolConfigs[tool] || {
                 url: 'https://chat.openai.com/',
-                selector: 'textarea',
-                delay: 2000
+                name: 'AI Tool',
+                instructions: 'Click in the input box and press Ctrl+V to paste',
+                supportsUrlParams: false
             };
             
-                         // Copy prompt to clipboard first
-             navigator.clipboard.writeText(promptContent).then(() => {
-                 showNotification(`Prompt copied to clipboard! Opening ${tool}...`, 'success');
-                 
-                 // Open the tool in a new tab
-                 const newTab = window.open(config.url, '_blank');
+            // Copy prompt to clipboard first
+            navigator.clipboard.writeText(promptContent).then(() => {
+                showNotification(`✅ Prompt copied to clipboard! Opening ${config.name}...`, 'success');
                 
-                                 if (newTab) {
-                     // Show success message
-                     showNotification(`${tool} opened! Prompt is copied to clipboard - paste with Ctrl+V`, 'success');
-                     
-                     // Try multiple methods to paste the prompt
-                     setTimeout(() => {
-                         try {
-                             // Method 1: Try to inject script via postMessage
-                             newTab.postMessage({
-                                 type: 'PASTE_PROMPT',
-                                 prompt: promptContent
-                             }, '*');
-                             
-                             // Method 2: Try to execute script directly (may fail due to CORS)
-                             try {
-                                 newTab.eval(`
-                                     (function() {
-                                         // Try to find and paste into input fields
-                                         const selectors = [
-                                             'textarea[placeholder*="Message"]',
-                                             'textarea[placeholder*="prompt"]',
-                                             'textarea[placeholder*="Send"]',
-                                             'input[placeholder*="Message"]',
-                                             'input[placeholder*="prompt"]',
-                                             'textarea',
-                                             'input[type="text"]',
-                                             '[contenteditable="true"]'
-                                         ];
-                                         
-                                         for (let selector of selectors) {
-                                             const element = document.querySelector(selector);
-                                             if (element) {
-                                                 element.focus();
-                                                 if (element.tagName === 'TEXTAREA' || element.tagName === 'INPUT') {
-                                                     element.value = '${promptContent.replace(/'/g, "\\'").replace(/\n/g, '\\n')}';
-                                                     element.dispatchEvent(new Event('input', { bubbles: true }));
-                                                     element.dispatchEvent(new Event('change', { bubbles: true }));
-                                                     return true;
-                                                 } else if (element.contentEditable === 'true') {
-                                                     element.textContent = '${promptContent.replace(/'/g, "\\'").replace(/\n/g, '\\n')}';
-                                                     element.dispatchEvent(new Event('input', { bubbles: true }));
-                                                     return true;
-                                                 }
-                                             }
-                                         }
-                                         return false;
-                                     })();
-                                 `);
-                             } catch (e) {
-                                 // CORS error expected - this is normal
-                             }
-                             
-                             // Method 3: Show instructions in the new tab
-                             setTimeout(() => {
-                                 try {
-                                     newTab.eval(`
-                                         if (document.body) {
-                                             const instruction = document.createElement('div');
-                                             instruction.style.cssText = 'position:fixed;top:20px;right:20px;background:#10B981;color:white;padding:15px;border-radius:8px;z-index:9999;font-family:Arial;box-shadow:0 4px 12px rgba(0,0,0,0.15);max-width:300px;';
-                                             instruction.innerHTML = '<strong>🎯 Prompt Ready!</strong><br><br>Your prompt is copied to clipboard.<br><br><strong>Press Ctrl+V to paste</strong>';
-                                             document.body.appendChild(instruction);
-                                             
-                                             setTimeout(() => {
-                                                 if (instruction.parentNode) {
-                                                     instruction.parentNode.removeChild(instruction);
-                                                 }
-                                             }, 10000);
-                                         }
-                                     `);
-                                 } catch (e) {
-                                     // Ignore CORS errors
-                                 }
-                             }, 1000);
-                             
-                         } catch (error) {
-                             // Fallback - just show the notification
-                         }
-                     }, 1000);
-                 } else {
-                     showNotification(`Please allow popups to test prompts automatically.`, 'warning');
-                 }
+                // Create a more helpful notification with instructions
+                const instructionModal = document.createElement('div');
+                instructionModal.style.cssText = `
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    background: rgba(0, 0, 0, 0.7);
+                    z-index: 10000;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+                `;
+                
+                instructionModal.innerHTML = `
+                    <div style="
+                        background: white;
+                        border-radius: 12px;
+                        padding: 24px;
+                        max-width: 400px;
+                        margin: 20px;
+                        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+                        text-align: center;
+                    ">
+                        <div style="
+                            width: 60px;
+                            height: 60px;
+                            background: #10B981;
+                            border-radius: 50%;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            margin: 0 auto 16px;
+                            font-size: 24px;
+                        ">
+                            ✅
+                        </div>
+                        <h3 style="
+                            margin: 0 0 12px 0;
+                            color: #1F2937;
+                            font-size: 18px;
+                            font-weight: 600;
+                        ">
+                            Prompt Ready!
+                        </h3>
+                        <p style="
+                            margin: 0 0 16px 0;
+                            color: #6B7280;
+                            font-size: 14px;
+                            line-height: 1.5;
+                        ">
+                            Your prompt has been copied to clipboard and ${config.name} will open in a new tab.
+                        </p>
+                        <div style="
+                            background: #F3F4F6;
+                            border-radius: 8px;
+                            padding: 12px;
+                            margin: 16px 0;
+                            border-left: 4px solid #10B981;
+                        ">
+                            <p style="
+                                margin: 0;
+                                color: #374151;
+                                font-size: 13px;
+                                font-weight: 500;
+                            ">
+                                <strong>Next steps:</strong><br>
+                                ${config.supportsUrlParams ? 
+                                    `1. ${config.name} will open with your prompt pre-filled<br>
+                                     2. Just press Enter to submit!` :
+                                    `1. ${config.name} will open in a new tab<br>
+                                     2. Click in the input/message box<br>
+                                     3. Press <kbd style="background: #E5E7EB; padding: 2px 6px; border-radius: 4px; font-size: 12px;">Ctrl+V</kbd> to paste`
+                                }
+                            </p>
+                        </div>
+                        <div style="display: flex; gap: 8px; justify-content: center;">
+                            <button onclick="this.closest('.instruction-modal').remove()" style="
+                                background: #6B7280;
+                                color: white;
+                                border: none;
+                                padding: 10px 16px;
+                                border-radius: 6px;
+                                cursor: pointer;
+                                font-size: 14px;
+                                font-weight: 500;
+                            ">
+                                Got it!
+                            </button>
+                        </div>
+                    </div>
+                `;
+                instructionModal.className = 'instruction-modal';
+                document.body.appendChild(instructionModal);
+                
+                // Auto-close the modal after 8 seconds
+                setTimeout(() => {
+                    if (instructionModal.parentNode) {
+                        instructionModal.remove();
+                    }
+                }, 8000);
+                
+                // Open the tool in a new tab after a short delay
+                setTimeout(() => {
+                    const newTab = window.open(config.url, '_blank');
+                    
+                    if (newTab) {
+                        // For tools that don't support URL params, try to add helpful overlay
+                        if (!config.supportsUrlParams) {
+                            setTimeout(() => {
+                                try {
+                                    newTab.postMessage({
+                                        type: 'PROMPT_READY',
+                                        prompt: promptContent,
+                                        tool: config.name
+                                    }, '*');
+                                } catch (e) {
+                                    // CORS error expected - this is normal
+                                }
+                            }, 2000);
+                        }
+                    } else {
+                        showNotification('❌ Popup blocked! Please allow popups and try again.', 'error');
+                    }
+                }, 1000);
+                
             }).catch(() => {
                 // Fallback if clipboard API fails
-                showNotification(`Opened ${tool}. Please copy and paste the prompt manually.`, 'warning');
-                window.open(config.url, '_blank');
+                showNotification('❌ Failed to copy prompt. Please copy it manually.', 'error');
+                const newTab = window.open(config.url, '_blank');
+                if (newTab) {
+                    showNotification(`📋 Prompt content: ${promptContent.substring(0, 100)}...`, 'info');
+                }
             });
         });
     });

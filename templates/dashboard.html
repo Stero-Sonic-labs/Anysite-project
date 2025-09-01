@@ -99,61 +99,61 @@
                             </div>
                         </div>
 
-                        <div class="bg-gradient-to-r from-green-50 to-blue-50 rounded-lg p-4 border border-green-200">
-                            <div class="flex items-center space-x-3 mb-3">
-                                <div class="text-2xl">🎨</div>
-                                <div>
-                                    <h3 class="font-semibold text-gray-900">Midjourney</h3>
-                                    <p class="text-sm text-gray-600">Perfect for your design needs</p>
-                                </div>
-                            </div>
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs text-gray-500">88% match</span>
-                                <button class="px-3 py-1 bg-green-600 text-white text-xs font-medium rounded-lg hover:bg-green-700 transition-colors">
-                                    Explore
-                                </button>
-                            </div>
-                        </div>
+                                                 <div class="bg-gradient-to-r from-green-50 to-blue-50 dark:from-green-900/20 dark:to-blue-900/20 rounded-lg p-4 border border-green-200 dark:border-green-700">
+                             <div class="flex items-center space-x-3 mb-3">
+                                 <div class="text-2xl">🎨</div>
+                                 <div>
+                                     <h3 class="font-semibold text-gray-900 dark:text-white">Midjourney</h3>
+                                     <p class="text-sm text-gray-600 dark:text-gray-400">Perfect for your design needs</p>
+                                 </div>
+                             </div>
+                             <div class="flex items-center justify-between">
+                                 <span class="text-xs text-gray-500 dark:text-gray-400">88% match</span>
+                                 <button class="px-3 py-1 bg-green-600 text-white text-xs font-medium rounded-lg hover:bg-green-700 transition-colors">
+                                     Explore
+                                 </button>
+                             </div>
+                         </div>
 
-                        <div class="bg-gradient-to-r from-purple-50 to-pink-50 rounded-lg p-4 border border-purple-200">
-                            <div class="flex items-center space-x-3 mb-3">
-                                <div class="text-2xl">💻</div>
-                                <div>
-                                    <h3 class="font-semibold text-gray-900">GitHub Copilot</h3>
-                                    <p class="text-sm text-gray-600">Boost your coding productivity</p>
-                                </div>
-                            </div>
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs text-gray-500">92% match</span>
-                                <button class="px-3 py-1 bg-purple-600 text-white text-xs font-medium rounded-lg hover:bg-purple-700 transition-colors">
-                                    Explore
-                                </button>
-                            </div>
-                        </div>
+                         <div class="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-lg p-4 border border-purple-200 dark:border-purple-700">
+                             <div class="flex items-center space-x-3 mb-3">
+                                 <div class="text-2xl">💻</div>
+                                 <div>
+                                     <h3 class="font-semibold text-gray-900 dark:text-white">GitHub Copilot</h3>
+                                     <p class="text-sm text-gray-600 dark:text-gray-400">Boost your coding productivity</p>
+                                 </div>
+                             </div>
+                             <div class="flex items-center justify-between">
+                                 <span class="text-xs text-gray-500 dark:text-gray-400">92% match</span>
+                                 <button class="px-3 py-1 bg-purple-600 text-white text-xs font-medium rounded-lg hover:bg-purple-700 transition-colors">
+                                     Explore
+                                 </button>
+                             </div>
+                         </div>
                     </div>
                 </div>
 
                 <!-- Saved Tools -->
-                <div class="bg-white rounded-xl border border-gray-200 p-6">
+                <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6">
                     <div class="flex items-center justify-between mb-6">
-                        <h2 class="text-xl font-bold text-gray-900">🔖 Saved Tools</h2>
-                        <a href="{{ url_for('categories') }}" class="text-blue-600 hover:text-blue-700 text-sm font-medium">View All</a>
+                        <h2 class="text-xl font-bold text-gray-900 dark:text-white">🔖 Saved Tools</h2>
+                        <a href="{{ url_for('categories') }}" class="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 text-sm font-medium">View All</a>
                     </div>
                     
                     {% if saved_tools %}
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {% for tool in saved_tools %}
-                        <div class="flex items-center space-x-3 p-3 hover:bg-gray-50 rounded-lg transition-colors">
+                        <div class="flex items-center space-x-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors">
                             <div class="text-2xl">{{ tool.logo }}</div>
                             <div class="flex-1">
-                                <h3 class="font-medium text-gray-900">{{ tool.name }}</h3>
-                                <p class="text-sm text-gray-500">{{ tool.short_description }}</p>
+                                <h3 class="font-medium text-gray-900 dark:text-white">{{ tool.name }}</h3>
+                                <p class="text-sm text-gray-500 dark:text-gray-400">{{ tool.short_description }}</p>
                                 <div class="flex items-center space-x-2 mt-1">
-                                    <span class="text-xs text-gray-500">{{ tool.category }}</span>
+                                    <span class="text-xs text-gray-500 dark:text-gray-400">{{ tool.category }}</span>
                                     <span class="text-xs px-2 py-1 rounded-full 
-                                        {% if tool.pricing == 'Free' %}text-green-600 bg-green-50
-                                        {% elif tool.pricing == 'Freemium' %}text-blue-600 bg-blue-50
-                                        {% else %}text-purple-600 bg-purple-50{% endif %}">
+                                        {% if tool.pricing == 'Free' %}text-green-600 bg-green-50 dark:bg-green-900/20
+                                        {% elif tool.pricing == 'Freemium' %}text-blue-600 bg-blue-50 dark:bg-blue-900/20
+                                        {% else %}text-purple-600 bg-purple-50 dark:bg-purple-900/20{% endif %}">
                                         {{ tool.pricing }}
                                     </span>
                                 </div>
@@ -169,8 +169,8 @@
                     {% else %}
                     <div class="text-center py-8">
                         <div class="text-4xl mb-4">🔖</div>
-                        <h3 class="text-lg font-medium text-gray-900 mb-2">No saved tools yet</h3>
-                        <p class="text-gray-500 mb-4">Start bookmarking your favorite AI tools to see them here</p>
+                        <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-2">No saved tools yet</h3>
+                        <p class="text-gray-500 dark:text-gray-400 mb-4">Start bookmarking your favorite AI tools to see them here</p>
                         <a href="{{ url_for('categories') }}" class="inline-flex items-center px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors">
                             Explore Tools
                         </a>
@@ -179,16 +179,16 @@
                 </div>
 
                 <!-- Saved Prompts -->
-                <div class="bg-white rounded-xl border border-gray-200 p-6">
+                <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6">
                     <div class="flex items-center justify-between mb-6">
-                        <h2 class="text-xl font-bold text-gray-900">📝 Saved Prompts</h2>
-                        <a href="{{ url_for('prompts') }}" class="text-blue-600 hover:text-blue-700 text-sm font-medium">View All</a>
+                        <h2 class="text-xl font-bold text-gray-900 dark:text-white">📝 Saved Prompts</h2>
+                        <a href="{{ url_for('prompts') }}" class="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 text-sm font-medium">View All</a>
                     </div>
                     
                     {% if saved_prompts %}
                     <div class="space-y-4">
                         {% for prompt in saved_prompts %}
-                        <div class="flex items-center justify-between p-3 hover:bg-gray-50 rounded-lg transition-colors">
+                        <div class="flex items-center justify-between p-3 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors">
                             <div class="flex items-center space-x-3">
                                 <div class="text-xl">
                                     {% if prompt.category == 'Writing' %}✍️
@@ -198,15 +198,15 @@
                                     {% else %}🤖{% endif %}
                                 </div>
                                 <div>
-                                    <h3 class="font-medium text-gray-900">{{ prompt.title }}</h3>
-                                    <p class="text-sm text-gray-500">for {{ prompt.tool }} • {{ prompt.category }}</p>
+                                    <h3 class="font-medium text-gray-900 dark:text-white">{{ prompt.title }}</h3>
+                                    <p class="text-sm text-gray-500 dark:text-gray-400">for {{ prompt.tool }} • {{ prompt.category }}</p>
                                 </div>
                             </div>
                             <div class="flex items-center space-x-2">
-                                <button class="px-3 py-1 bg-purple-100 text-purple-600 text-xs font-medium rounded-lg hover:bg-purple-200 transition-colors">
+                                <button class="px-3 py-1 bg-purple-100 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 text-xs font-medium rounded-lg hover:bg-purple-200 dark:hover:bg-purple-900/30 transition-colors">
                                     Test
                                 </button>
-                                <button class="text-red-500 hover:text-red-700 remove-bookmark" data-type="prompt" data-id="{{ prompt.id }}">
+                                <button class="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 remove-bookmark" data-type="prompt" data-id="{{ prompt.id }}">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
                                     </svg>
@@ -218,8 +218,8 @@
                     {% else %}
                     <div class="text-center py-8">
                         <div class="text-4xl mb-4">📝</div>
-                        <h3 class="text-lg font-medium text-gray-900 mb-2">No saved prompts yet</h3>
-                        <p class="text-gray-500 mb-4">Start bookmarking your favorite prompts to see them here</p>
+                        <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-2">No saved prompts yet</h3>
+                        <p class="text-gray-500 dark:text-gray-400 mb-4">Start bookmarking your favorite prompts to see them here</p>
                         <a href="{{ url_for('prompts') }}" class="inline-flex items-center px-4 py-2 bg-purple-600 text-white font-medium rounded-lg hover:bg-purple-700 transition-colors">
                             Explore Prompts
                         </a>
@@ -227,31 +227,31 @@
                     {% endif %}
                 </div>
 
-                <!-- Recent Activity -->
-                <div class="bg-white rounded-xl border border-gray-200 p-6">
-                    <h2 class="text-xl font-bold text-gray-900 mb-6">📊 Recent Activity</h2>
+                                 <!-- Recent Activity -->
+                 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6">
+                     <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-6">📊 Recent Activity</h2>
                     
                     {% if recent_activities %}
                     <div class="space-y-4">
                         {% for activity in recent_activities %}
-                        <div class="flex items-center space-x-3 p-3 
-                            {% if 'upload' in activity.activity_type %}bg-green-50
-                            {% elif 'vote' in activity.activity_type %}bg-blue-50
-                            {% elif 'bookmark' in activity.activity_type %}bg-purple-50
-                            {% elif 'level' in activity.activity_type %}bg-yellow-50
-                            {% else %}bg-gray-50{% endif %} rounded-lg">
-                            <div class="w-8 h-8 
-                                {% if 'upload' in activity.activity_type %}bg-green-100
-                                {% elif 'vote' in activity.activity_type %}bg-blue-100
-                                {% elif 'bookmark' in activity.activity_type %}bg-purple-100
-                                {% elif 'level' in activity.activity_type %}bg-yellow-100
-                                {% else %}bg-gray-100{% endif %} rounded-full flex items-center justify-center">
-                                <svg class="w-4 h-4 
-                                    {% if 'upload' in activity.activity_type %}text-green-600
-                                    {% elif 'vote' in activity.activity_type %}text-blue-600
-                                    {% elif 'bookmark' in activity.activity_type %}text-purple-600
-                                    {% elif 'level' in activity.activity_type %}text-yellow-600
-                                    {% else %}text-gray-600{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                 <div class="flex items-center space-x-3 p-3 
+                             {% if 'upload' in activity.activity_type %}bg-green-50 dark:bg-green-900/20
+                             {% elif 'vote' in activity.activity_type %}bg-blue-50 dark:bg-blue-900/20
+                             {% elif 'bookmark' in activity.activity_type %}bg-purple-50 dark:bg-purple-900/20
+                             {% elif 'level' in activity.activity_type %}bg-yellow-50 dark:bg-yellow-900/20
+                             {% else %}bg-gray-50 dark:bg-gray-700{% endif %} rounded-lg">
+                             <div class="w-8 h-8 
+                                 {% if 'upload' in activity.activity_type %}bg-green-100 dark:bg-green-900/30
+                                 {% elif 'vote' in activity.activity_type %}bg-blue-100 dark:bg-blue-900/30
+                                 {% elif 'bookmark' in activity.activity_type %}bg-purple-100 dark:bg-purple-900/30
+                                 {% elif 'level' in activity.activity_type %}bg-yellow-100 dark:bg-yellow-900/30
+                                 {% else %}bg-gray-100 dark:bg-gray-600{% endif %} rounded-full flex items-center justify-center">
+                                 <svg class="w-4 h-4 
+                                     {% if 'upload' in activity.activity_type %}text-green-600 dark:text-green-400
+                                     {% elif 'vote' in activity.activity_type %}text-blue-600 dark:text-blue-400
+                                     {% elif 'bookmark' in activity.activity_type %}text-purple-600 dark:text-purple-400
+                                     {% elif 'level' in activity.activity_type %}text-yellow-600 dark:text-yellow-400
+                                     {% else %}text-gray-600 dark:text-gray-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     {% if 'upload' in activity.activity_type %}
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
                                     {% elif 'vote' in activity.activity_type %}
@@ -265,209 +265,209 @@
                                     {% endif %}
                                 </svg>
                             </div>
-                            <div class="flex-1">
-                                <p class="text-sm font-medium text-gray-900">{{ activity.description }}</p>
-                                <p class="text-xs text-gray-500">
-                                    {{ activity.created_at.strftime('%B %d, %Y at %I:%M %p') }}
-                                    {% if activity.points_earned > 0 %} • +{{ activity.points_earned }} points{% endif %}
-                                </p>
-                            </div>
+                                                         <div class="flex-1">
+                                 <p class="text-sm font-medium text-gray-900 dark:text-white">{{ activity.description }}</p>
+                                 <p class="text-xs text-gray-500 dark:text-gray-400">
+                                     {{ activity.created_at.strftime('%B %d, %Y at %I:%M %p') }}
+                                     {% if activity.points_earned > 0 %} • +{{ activity.points_earned }} points{% endif %}
+                                 </p>
+                             </div>
                         </div>
                         {% endfor %}
                     </div>
                     {% else %}
-                    <div class="text-center py-8">
-                        <div class="text-4xl mb-4">📊</div>
-                        <h3 class="text-lg font-medium text-gray-900 mb-2">No recent activity</h3>
-                        <p class="text-gray-500 mb-4">Start interacting with the platform to see your activity here</p>
-                        <a href="{{ url_for('categories') }}" class="inline-flex items-center px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors">
-                            Explore Tools
-                        </a>
-                    </div>
+                                         <div class="text-center py-8">
+                         <div class="text-4xl mb-4">📊</div>
+                         <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-2">No recent activity</h3>
+                         <p class="text-gray-500 dark:text-gray-400 mb-4">Start interacting with the platform to see your activity here</p>
+                         <a href="{{ url_for('categories') }}" class="inline-flex items-center px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors">
+                             Explore Tools
+                         </a>
+                     </div>
                     {% endif %}
                 </div>
             </div>
 
             <!-- Sidebar -->
             <div class="space-y-6">
-                <!-- User Profile -->
-                <div class="bg-white rounded-xl border border-gray-200 p-6">
-                    <div class="text-center">
-                        <div class="text-4xl mb-4">{{ current_user.avatar }}</div>
-                        <h3 class="text-lg font-semibold text-gray-900 mb-2">{{ current_user.username }}</h3>
-                        <p class="text-sm text-gray-500 mb-4">Member since {{ current_user.joined_at.strftime('%B %Y') }}</p>
+                                 <!-- User Profile -->
+                 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6">
+                     <div class="text-center">
+                         <div class="text-4xl mb-4">{{ current_user.avatar }}</div>
+                         <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-2">{{ current_user.username }}</h3>
+                         <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Member since {{ current_user.joined_at.strftime('%B %Y') }}</p>
                         
-                        <!-- Badges -->
-                        {% if current_user.badges|from_json %}
-                        <div class="flex flex-wrap justify-center gap-2 mb-4">
-                            {% for badge in current_user.badges|from_json %}
-                            <span class="px-3 py-1 bg-yellow-100 text-yellow-800 text-xs rounded-full font-medium">{{ badge }}</span>
-                            {% endfor %}
-                        </div>
-                        {% endif %}
-                        
-                        <!-- Progress Bar -->
-                        <div class="mb-4">
-                            <div class="flex justify-between text-sm text-gray-600 mb-1">
-                                <span>Level {{ current_user.level }}</span>
-                                <span>Level {{ current_user.level + 1 }}</span>
-                            </div>
-                            <div class="w-full bg-gray-200 rounded-full h-2">
-                                <div class="bg-blue-600 h-2 rounded-full" style="width: 65%"></div>
-                            </div>
-                            <p class="text-xs text-gray-500 mt-1">{{ current_user.points }} / 1000 points to next level</p>
-                        </div>
+                                                 <!-- Badges -->
+                         {% if current_user.badges|from_json %}
+                         <div class="flex flex-wrap justify-center gap-2 mb-4">
+                             {% for badge in current_user.badges|from_json %}
+                             <span class="px-3 py-1 bg-yellow-100 dark:bg-yellow-900/20 text-yellow-800 dark:text-yellow-200 text-xs rounded-full font-medium">{{ badge }}</span>
+                             {% endfor %}
+                         </div>
+                         {% endif %}
+                         
+                         <!-- Progress Bar -->
+                         <div class="mb-4">
+                             <div class="flex justify-between text-sm text-gray-600 dark:text-gray-400 mb-1">
+                                 <span>Level {{ current_user.level }}</span>
+                                 <span>Level {{ current_user.level + 1 }}</span>
+                             </div>
+                             <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                                 <div class="bg-blue-600 h-2 rounded-full" style="width: 65%"></div>
+                             </div>
+                             <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ current_user.points }} / 1000 points to next level</p>
+                         </div>
                     </div>
                 </div>
 
-                <!-- Followed Categories -->
-                <div class="bg-white rounded-xl border border-gray-200 p-6">
-                    <h3 class="text-lg font-semibold text-gray-900 mb-4">👀 Followed Categories</h3>
-                    
-                    {% if followed_categories %}
-                    <div class="space-y-3">
-                        {% for category in followed_categories %}
-                        <div class="flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg transition-colors">
-                            <div class="flex items-center space-x-2">
-                                <div class="text-xl">{{ category.icon }}</div>
-                                <span class="text-sm font-medium text-gray-900">{{ category.name }}</span>
-                            </div>
-                            <div class="flex items-center space-x-2">
-                                <span class="text-xs text-gray-500">{{ category.tool_count }} tools</span>
-                                <button class="text-red-500 hover:text-red-700 unfollow-category" data-id="{{ category.id }}">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                                    </svg>
-                                </button>
-                            </div>
-                        </div>
-                        {% endfor %}
-                    </div>
-                    {% else %}
-                    <div class="text-center py-4">
-                        <p class="text-sm text-gray-500 mb-3">You're not following any categories yet</p>
-                    </div>
-                    {% endif %}
+                                 <!-- Followed Categories -->
+                 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6">
+                     <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">👀 Followed Categories</h3>
+                     
+                     {% if followed_categories %}
+                     <div class="space-y-3">
+                         {% for category in followed_categories %}
+                         <div class="flex items-center justify-between p-2 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors">
+                             <div class="flex items-center space-x-2">
+                                 <div class="text-xl">{{ category.icon }}</div>
+                                 <span class="text-sm font-medium text-gray-900 dark:text-white">{{ category.name }}</span>
+                             </div>
+                             <div class="flex items-center space-x-2">
+                                 <span class="text-xs text-gray-500 dark:text-gray-400">{{ category.tool_count }} tools</span>
+                                 <button class="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 unfollow-category" data-id="{{ category.id }}">
+                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                     </svg>
+                                 </button>
+                             </div>
+                         </div>
+                         {% endfor %}
+                     </div>
+                     {% else %}
+                     <div class="text-center py-4">
+                         <p class="text-sm text-gray-500 dark:text-gray-400 mb-3">You're not following any categories yet</p>
+                     </div>
+                     {% endif %}
 
-                    <button class="w-full mt-4 px-4 py-2 text-sm text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors">
-                        + Follow More Categories
-                    </button>
-                </div>
+                     <button class="w-full mt-4 px-4 py-2 text-sm text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-700 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
+                         + Follow More Categories
+                     </button>
+                 </div>
 
-                <!-- Contribution Stats -->
-                <div class="bg-white rounded-xl border border-gray-200 p-6">
-                    <h3 class="text-lg font-semibold text-gray-900 mb-4">📈 Contribution Stats</h3>
-                    
-                    <div class="space-y-4">
-                        <div class="flex items-center justify-between">
-                            <span class="text-gray-600">Posts Created</span>
-                            <span class="font-semibold text-gray-900">{{ current_user.posts|length }}</span>
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-gray-600">Prompts Shared</span>
-                            <span class="font-semibold text-gray-900">{{ current_user.prompts|length }}</span>
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-gray-600">Reviews Written</span>
-                            <span class="font-semibold text-gray-900">0</span>
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-gray-600">Total Upvotes</span>
-                            <span class="font-semibold text-gray-900">
-                                {% set total_upvotes = 0 %}
-                                {% for post in current_user.posts %}
-                                    {% set total_upvotes = total_upvotes + post.upvotes %}
-                                {% endfor %}
-                                {% for prompt in current_user.prompts %}
-                                    {% set total_upvotes = total_upvotes + prompt.upvotes %}
-                                {% endfor %}
-                                {{ total_upvotes }}
-                            </span>
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-gray-600">Leaderboard Rank</span>
-                            <span class="font-semibold text-gray-900">#{{ current_user.points|format_number }}</span>
-                        </div>
-                    </div>
-                </div>
+                                 <!-- Contribution Stats -->
+                 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6">
+                     <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">📈 Contribution Stats</h3>
+                     
+                     <div class="space-y-4">
+                         <div class="flex items-center justify-between">
+                             <span class="text-gray-600 dark:text-gray-400">Posts Created</span>
+                             <span class="font-semibold text-gray-900 dark:text-white">{{ current_user.posts|length }}</span>
+                         </div>
+                         <div class="flex items-center justify-between">
+                             <span class="text-gray-600 dark:text-gray-400">Prompts Shared</span>
+                             <span class="font-semibold text-gray-900 dark:text-white">{{ current_user.prompts|length }}</span>
+                         </div>
+                         <div class="flex items-center justify-between">
+                             <span class="text-gray-600 dark:text-gray-400">Reviews Written</span>
+                             <span class="font-semibold text-gray-900 dark:text-white">0</span>
+                         </div>
+                         <div class="flex items-center justify-between">
+                             <span class="text-gray-600 dark:text-gray-400">Total Upvotes</span>
+                             <span class="font-semibold text-gray-900 dark:text-white">
+                                 {% set total_upvotes = 0 %}
+                                 {% for post in current_user.posts %}
+                                     {% set total_upvotes = total_upvotes + post.upvotes %}
+                                 {% endfor %}
+                                 {% for prompt in current_user.prompts %}
+                                     {% set total_upvotes = total_upvotes + prompt.upvotes %}
+                                 {% endfor %}
+                                 {{ total_upvotes }}
+                             </span>
+                         </div>
+                         <div class="flex items-center justify-between">
+                             <span class="text-gray-600 dark:text-gray-400">Leaderboard Rank</span>
+                             <span class="font-semibold text-gray-900 dark:text-white">#{{ current_user.points|format_number }}</span>
+                         </div>
+                     </div>
+                 </div>
 
-                <!-- Quick Actions -->
-                <div class="bg-white rounded-xl border border-gray-200 p-6">
-                    <h3 class="text-lg font-semibold text-gray-900 mb-4">⚡ Quick Actions</h3>
-                    
-                    <div class="space-y-3">
-                        <a href="{{ url_for('prompts') }}" class="flex items-center space-x-3 p-3 hover:bg-gray-50 rounded-lg transition-colors">
-                            <div class="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center">
-                                <svg class="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
-                                </svg>
-                            </div>
-                            <span class="text-sm font-medium text-gray-900">Upload Prompt</span>
-                        </a>
+                                 <!-- Quick Actions -->
+                 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6">
+                     <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">⚡ Quick Actions</h3>
+                     
+                     <div class="space-y-3">
+                         <a href="{{ url_for('prompts') }}" class="flex items-center space-x-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors">
+                             <div class="w-8 h-8 bg-purple-100 dark:bg-purple-900/20 rounded-lg flex items-center justify-center">
+                                 <svg class="w-4 h-4 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+                                 </svg>
+                             </div>
+                             <span class="text-sm font-medium text-gray-900 dark:text-white">Upload Prompt</span>
+                         </a>
 
-                        <a href="{{ url_for('community') }}" class="flex items-center space-x-3 p-3 hover:bg-gray-50 rounded-lg transition-colors">
-                            <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
-                                <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
-                                </svg>
-                            </div>
-                            <span class="text-sm font-medium text-gray-900">Create Post</span>
-                        </a>
+                         <a href="{{ url_for('community') }}" class="flex items-center space-x-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors">
+                             <div class="w-8 h-8 bg-green-100 dark:bg-green-900/20 rounded-lg flex items-center justify-center">
+                                 <svg class="w-4 h-4 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+                                 </svg>
+                             </div>
+                             <span class="text-sm font-medium text-gray-900 dark:text-white">Create Post</span>
+                         </a>
 
-                        <a href="{{ url_for('ai_agent') }}" class="flex items-center space-x-3 p-3 hover:bg-gray-50 rounded-lg transition-colors">
-                            <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
-                                <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
-                                </svg>
-                            </div>
-                            <span class="text-sm font-medium text-gray-900">Get Recommendations</span>
-                        </a>
+                         <a href="{{ url_for('ai_agent') }}" class="flex items-center space-x-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors">
+                             <div class="w-8 h-8 bg-blue-100 dark:bg-blue-900/20 rounded-lg flex items-center justify-center">
+                                 <svg class="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
+                                 </svg>
+                             </div>
+                             <span class="text-sm font-medium text-gray-900 dark:text-white">Get Recommendations</span>
+                         </a>
 
-                        <a href="{{ url_for('categories') }}" class="flex items-center space-x-3 p-3 hover:bg-gray-50 rounded-lg transition-colors">
-                            <div class="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center">
-                                <svg class="w-4 h-4 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                                </svg>
-                            </div>
-                            <span class="text-sm font-medium text-gray-900">Browse Tools</span>
-                        </a>
-                    </div>
-                </div>
+                         <a href="{{ url_for('categories') }}" class="flex items-center space-x-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors">
+                             <div class="w-8 h-8 bg-orange-100 dark:bg-orange-900/20 rounded-lg flex items-center justify-center">
+                                 <svg class="w-4 h-4 text-orange-600 dark:text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                                 </svg>
+                             </div>
+                             <span class="text-sm font-medium text-gray-900 dark:text-white">Browse Tools</span>
+                         </a>
+                     </div>
+                 </div>
 
-                <!-- Notifications -->
-                <div class="bg-white rounded-xl border border-gray-200 p-6">
-                    <h3 class="text-lg font-semibold text-gray-900 mb-4">🔔 Notifications</h3>
-                    
-                    <div class="space-y-3">
-                        <div class="flex items-start space-x-3 p-2 hover:bg-gray-50 rounded-lg transition-colors">
-                            <div class="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
-                            <div>
-                                <p class="text-sm font-medium text-gray-900">New tool in Writing category</p>
-                                <p class="text-xs text-gray-500">2 hours ago</p>
-                            </div>
-                        </div>
+                                 <!-- Notifications -->
+                 <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6">
+                     <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">🔔 Notifications</h3>
+                     
+                     <div class="space-y-3">
+                         <div class="flex items-start space-x-3 p-2 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors">
+                             <div class="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
+                             <div>
+                                 <p class="text-sm font-medium text-gray-900 dark:text-white">New tool in Writing category</p>
+                                 <p class="text-xs text-gray-500 dark:text-gray-400">2 hours ago</p>
+                             </div>
+                         </div>
 
-                        <div class="flex items-start space-x-3 p-2 hover:bg-gray-50 rounded-lg transition-colors">
-                            <div class="w-2 h-2 bg-green-500 rounded-full mt-2"></div>
-                            <div>
-                                <p class="text-sm font-medium text-gray-900">Your prompt got 5 upvotes</p>
-                                <p class="text-xs text-gray-500">4 hours ago</p>
-                            </div>
-                        </div>
+                         <div class="flex items-start space-x-3 p-2 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors">
+                             <div class="w-2 h-2 bg-green-500 rounded-full mt-2"></div>
+                             <div>
+                                 <p class="text-sm font-medium text-gray-900 dark:text-white">Your prompt got 5 upvotes</p>
+                                 <p class="text-xs text-gray-500 dark:text-gray-400">4 hours ago</p>
+                             </div>
+                         </div>
 
-                        <div class="flex items-start space-x-3 p-2 hover:bg-gray-50 rounded-lg transition-colors">
-                            <div class="w-2 h-2 bg-purple-500 rounded-full mt-2"></div>
-                            <div>
-                                <p class="text-sm font-medium text-gray-900">New badge unlocked: Innovator</p>
-                                <p class="text-xs text-gray-500">1 day ago</p>
-                            </div>
-                        </div>
-                    </div>
+                         <div class="flex items-start space-x-3 p-2 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors">
+                             <div class="w-2 h-2 bg-purple-500 rounded-full mt-2"></div>
+                             <div>
+                                 <p class="text-sm font-medium text-gray-900 dark:text-white">New badge unlocked: Innovator</p>
+                                 <p class="text-xs text-gray-500 dark:text-gray-400">1 day ago</p>
+                             </div>
+                         </div>
+                     </div>
 
-                    <button class="w-full mt-4 px-4 py-2 text-sm text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors">
-                        View All Notifications
-                    </button>
-                </div>
+                     <button class="w-full mt-4 px-4 py-2 text-sm text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-700 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
+                         View All Notifications
+                     </button>
+                 </div>
             </div>
         </div>
     </div>
