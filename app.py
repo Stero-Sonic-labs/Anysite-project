@@ -1566,6 +1566,11 @@ def get_post(post_id):
         'tags': json.loads(post.tags) if post.tags else []
     })
 
+@app.route('/post/<int:post_id>')
+def post_detail(post_id):
+    post = Post.query.get_or_404(post_id)
+    return render_template('post_detail.html', post=post)
+
 @app.route('/api/user/saved-items')
 @login_required
 def saved_items():

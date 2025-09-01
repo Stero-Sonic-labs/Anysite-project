@@ -171,12 +171,20 @@
                                 </div>
                             </div>
                             <div class="flex items-center space-x-2">
-                                <span class="text-sm text-gray-500 dark:text-gray-400">👍 {{ prompt.upvotes }}</span>
-                                <button class="text-gray-400 hover:text-red-500 transition-colors">
+                                <span class="text-sm text-gray-500 dark:text-gray-400 like-count">👍 {{ prompt.likes or prompt.upvotes or 0 }}</span>
+                                {% if current_user.is_authenticated %}
+                                <button class="like-prompt text-gray-400 hover:text-red-500 transition-colors" data-prompt-id="{{ prompt.id }}" title="Like this prompt">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
                                     </svg>
                                 </button>
+                                {% else %}
+                                <button class="like-prompt-login text-gray-400 hover:text-red-500 transition-colors" title="Login to like this prompt" data-login-url="{{ url_for('login') }}">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+                                    </svg>
+                                </button>
+                                {% endif %}
                             </div>
                         </div>
                         <p class="text-gray-700 dark:text-gray-300 text-sm mb-3">{{ prompt.content[:200] }}{% if prompt.content|length > 200 %}...{% endif %}</p>
@@ -186,7 +194,10 @@
                                 <span class="text-xs text-gray-500 dark:text-gray-400">•</span>
                                 <span class="text-xs text-gray-500 dark:text-gray-400">{{ prompt.created_at.strftime('%b %d, %Y') }}</span>
                             </div>
-                            <button class="px-3 py-1 bg-purple-100 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 text-xs font-medium rounded-lg hover:bg-purple-200 dark:hover:bg-purple-900/30 transition-colors">
+                            <button class="test-prompt px-3 py-1 bg-purple-100 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 text-xs font-medium rounded-lg hover:bg-purple-200 dark:hover:bg-purple-900/30 transition-colors" 
+                                    data-prompt-id="{{ prompt.id }}" 
+                                    data-prompt-content="{{ prompt.content }}"
+                                    data-tool="{{ prompt.tool }}">
                                 Test Prompt
                             </button>
                         </div>
@@ -214,6 +225,19 @@
                             <div class="flex items-center space-x-2">
                                 <span class="text-sm text-gray-500 dark:text-gray-400">👍 {{ post.upvotes or 0 }}</span>
                                 <span class="text-sm text-gray-500 dark:text-gray-400">💬 {{ post.comments or 0 }}</span>
+                                {% if current_user.is_authenticated %}
+                                <button class="like-post text-gray-400 hover:text-red-500 transition-colors" data-post-id="{{ post.id }}" title="Like this post">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+                                    </svg>
+                                </button>
+                                {% else %}
+                                <button class="like-post-login text-gray-400 hover:text-red-500 transition-colors" title="Login to like this post" data-login-url="{{ url_for('login') }}">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+                                    </svg>
+                                </button>
+                                {% endif %}
                             </div>
                         </div>
                         <p class="text-gray-700 dark:text-gray-300 text-sm mb-3">{{ post.content[:200] }}{% if post.content|length > 200 %}...{% endif %}</p>
@@ -228,7 +252,7 @@
                                 </div>
                                 {% endif %}
                             </div>
-                            <a href="#" class="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 text-sm font-medium">
+                            <a href="{{ url_for('post_detail', post_id=post.id) }}" class="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 text-sm font-medium">
                                 Read More
                             </a>
                         </div>
@@ -290,6 +314,9 @@
         {% endif %}
     </div>
 </div>
+
+<!-- Notification Container -->
+<div id="notificationContainer" class="fixed top-4 right-4 z-50"></div>
 {% endblock %}
 
 {% block scripts %}
@@ -353,12 +380,307 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    // Handle form submission
-    searchInput.addEventListener('keypress', function(e) {
-        if (e.key === 'Enter') {
-            suggestionsContainer.classList.add('hidden');
-        }
-    });
-});
-</script>
+                // Handle form submission
+            searchInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    suggestionsContainer.classList.add('hidden');
+                }
+            });
+
+            // Notification system
+            function showNotification(message, type = 'info') {
+                const container = document.getElementById('notificationContainer');
+                const notification = document.createElement('div');
+                notification.className = `mb-4 p-4 rounded-lg shadow-lg max-w-sm transform transition-all duration-300 ${
+                    type === 'success' ? 'bg-green-500 text-white' :
+                    type === 'error' ? 'bg-red-500 text-white' :
+                    type === 'warning' ? 'bg-yellow-500 text-white' :
+                    'bg-blue-500 text-white'
+                }`;
+                notification.textContent = message;
+                container.appendChild(notification);
+                
+                setTimeout(() => {
+                    notification.style.transform = 'translateX(100%)';
+                    setTimeout(() => container.removeChild(notification), 300);
+                }, 3000);
+            }
+
+            // Like prompt functionality
+            document.querySelectorAll('.like-prompt').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const promptId = this.dataset.promptId;
+                    const button = this;
+                    
+                    fetch(`/api/like/prompt/${promptId}`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        }
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            // Update the like count
+                            const likeCount = button.parentNode.querySelector('.like-count');
+                            if (likeCount) {
+                                likeCount.textContent = data.likes;
+                            }
+                            
+                            // Update button appearance
+                            if (data.action === 'like') {
+                                button.classList.add('text-red-500');
+                                showNotification('Prompt liked!', 'success');
+                            } else {
+                                button.classList.remove('text-red-500');
+                                showNotification('Prompt unliked', 'info');
+                            }
+                        } else {
+                            showNotification(data.message, 'error');
+                        }
+                    })
+                    .catch(error => {
+                        showNotification('Error liking prompt', 'error');
+                    });
+                });
+            });
+
+            // Like post functionality
+            document.querySelectorAll('.like-post').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const postId = this.dataset.postId;
+                    const button = this;
+                    
+                    fetch(`/api/like/post/${postId}`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        }
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            // Update button appearance
+                            if (data.action === 'like') {
+                                button.classList.add('text-red-500');
+                                showNotification('Post liked!', 'success');
+                            } else {
+                                button.classList.remove('text-red-500');
+                                showNotification('Post unliked', 'info');
+                            }
+                        } else {
+                            showNotification(data.message, 'error');
+                        }
+                    })
+                    .catch(error => {
+                        showNotification('Error liking post', 'error');
+                    });
+                });
+            });
+
+            // Login redirect for like buttons
+            document.querySelectorAll('.like-prompt-login, .like-post-login').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const loginUrl = this.dataset.loginUrl;
+                    window.location.href = loginUrl;
+                });
+            });
+
+            // Test prompt functionality (redirects to tool page)
+            document.querySelectorAll('.test-prompt').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const promptContent = this.dataset.promptContent;
+                    const tool = this.dataset.tool;
+                    
+                    // Tool configuration for different AI platforms
+                    const toolConfigs = {
+                        'ChatGPT': {
+                            url: 'https://chat.openai.com/',
+                            name: 'ChatGPT',
+                            instructions: 'Click in the input box and press Ctrl+V to paste',
+                            supportsUrlParams: false
+                        },
+                        'Claude': {
+                            url: 'https://claude.ai/',
+                            name: 'Claude',
+                            instructions: 'Click in the input box and press Ctrl+V to paste',
+                            supportsUrlParams: false
+                        },
+                        'Google Bard': {
+                            url: 'https://bard.google.com/',
+                            name: 'Google Bard',
+                            instructions: 'Click in the message box and press Ctrl+V to paste',
+                            supportsUrlParams: false
+                        },
+                        'Bing Chat': {
+                            url: 'https://www.bing.com/chat',
+                            name: 'Bing Chat',
+                            instructions: 'Click in the message box and press Ctrl+V to paste',
+                            supportsUrlParams: false
+                        },
+                        'Perplexity': {
+                            url: `https://www.perplexity.ai/?q=${encodeURIComponent(promptContent)}`,
+                            name: 'Perplexity AI',
+                            instructions: 'Your prompt has been added to the URL! Just press Enter to search.',
+                            supportsUrlParams: true
+                        },
+                        'You.com': {
+                            url: `https://you.com/search?q=${encodeURIComponent(promptContent)}`,
+                            name: 'You.com',
+                            instructions: 'Your prompt has been added to the URL! Just press Enter to search.',
+                            supportsUrlParams: true
+                        }
+                    };
+                    
+                    const config = toolConfigs[tool] || {
+                        url: 'https://chat.openai.com/',
+                        name: 'AI Tool',
+                        instructions: 'Click in the input box and press Ctrl+V to paste',
+                        supportsUrlParams: false
+                    };
+                    
+                    // Copy prompt to clipboard first
+                    navigator.clipboard.writeText(promptContent).then(() => {
+                        showNotification(`✅ Prompt copied to clipboard! Opening ${config.name}...`, 'success');
+                        
+                        // Create a helpful notification with instructions
+                        const instructionModal = document.createElement('div');
+                        instructionModal.style.cssText = `
+                            position: fixed;
+                            top: 0;
+                            left: 0;
+                            width: 100%;
+                            height: 100%;
+                            background: rgba(0, 0, 0, 0.7);
+                            z-index: 10000;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+                        `;
+                        
+                        instructionModal.innerHTML = `
+                            <div style="
+                                background: white;
+                                border-radius: 12px;
+                                padding: 24px;
+                                max-width: 400px;
+                                margin: 20px;
+                                box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+                                text-align: center;
+                            ">
+                                <div style="
+                                    width: 60px;
+                                    height: 60px;
+                                    background: #10B981;
+                                    border-radius: 50%;
+                                    display: flex;
+                                    align-items: center;
+                                    justify-content: center;
+                                    margin: 0 auto 16px;
+                                    font-size: 24px;
+                                ">
+                                    ✅
+                                </div>
+                                <h3 style="
+                                    margin: 0 0 12px 0;
+                                    color: #1F2937;
+                                    font-size: 18px;
+                                    font-weight: 600;
+                                ">
+                                    Prompt Ready!
+                                </h3>
+                                <p style="
+                                    margin: 0 0 16px 0;
+                                    color: #6B7280;
+                                    font-size: 14px;
+                                    line-height: 1.5;
+                                ">
+                                    Your prompt has been copied to clipboard and ${config.name} will open in a new tab.
+                                </p>
+                                <div style="
+                                    background: #F3F4F6;
+                                    border-radius: 8px;
+                                    padding: 12px;
+                                    margin: 16px 0;
+                                    border-left: 4px solid #10B981;
+                                ">
+                                    <p style="
+                                        margin: 0;
+                                        color: #374151;
+                                        font-size: 13px;
+                                        font-weight: 500;
+                                    ">
+                                        <strong>Next steps:</strong><br>
+                                        ${config.supportsUrlParams ? 
+                                            `1. ${config.name} will open with your prompt pre-filled<br>
+                                             2. Just press Enter to submit!` :
+                                            `1. ${config.name} will open in a new tab<br>
+                                             2. Click in the input/message box<br>
+                                             3. Press <kbd style="background: #E5E7EB; padding: 2px 6px; border-radius: 4px; font-size: 12px;">Ctrl+V</kbd> to paste`
+                                        }
+                                    </p>
+                                </div>
+                                <div style="display: flex; gap: 8px; justify-content: center;">
+                                    <button onclick="this.closest('.instruction-modal').remove()" style="
+                                        background: #6B7280;
+                                        color: white;
+                                        border: none;
+                                        padding: 10px 16px;
+                                        border-radius: 6px;
+                                        cursor: pointer;
+                                        font-size: 14px;
+                                        font-weight: 500;
+                                    ">
+                                        Got it!
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                        instructionModal.className = 'instruction-modal';
+                        document.body.appendChild(instructionModal);
+                        
+                        // Auto-close the modal after 8 seconds
+                        setTimeout(() => {
+                            if (instructionModal.parentNode) {
+                                instructionModal.remove();
+                            }
+                        }, 8000);
+                        
+                        // Open the tool in a new tab after a short delay
+                        setTimeout(() => {
+                            const newTab = window.open(config.url, '_blank');
+                            
+                            if (newTab) {
+                                // For tools that don't support URL params, try to add helpful overlay
+                                if (!config.supportsUrlParams) {
+                                    setTimeout(() => {
+                                        try {
+                                            newTab.postMessage({
+                                                type: 'PROMPT_READY',
+                                                prompt: promptContent,
+                                                tool: config.name
+                                            }, '*');
+                                        } catch (e) {
+                                            // CORS error expected - this is normal
+                                        }
+                                    }, 2000);
+                                }
+                            } else {
+                                showNotification('❌ Popup blocked! Please allow popups and try again.', 'error');
+                            }
+                        }, 1000);
+                        
+                    }).catch(() => {
+                        // Fallback if clipboard API fails
+                        showNotification('❌ Failed to copy prompt. Please copy it manually.', 'error');
+                        const newTab = window.open(config.url, '_blank');
+                        if (newTab) {
+                            showNotification(`📋 Prompt content: ${promptContent.substring(0, 100)}...`, 'info');
+                        }
+                    });
+                });
+            });
+        });
+        </script>
 {% endblock %}
