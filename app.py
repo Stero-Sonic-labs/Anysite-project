@@ -112,7 +112,29 @@ def home():
         tools = Tool.query.limit(6).all()
         prompts = Prompt.query.limit(3).all()
         posts = Post.query.limit(3).all()
-        categories = Category.query.all()
+
+        # Build categories from Tool.category with counts for the home page
+        category_rows = db.session.query(
+            Tool.category, db.func.count(Tool.id)
+        ).group_by(Tool.category).all()
+
+        # Simple default icon map; fallback to a generic icon
+        default_icons = {
+            'Writing': '📝',
+            'Design': '🎨',
+            'Coding': '💻',
+            'Marketing': '📣',
+            'Research': '🔎'
+        }
+        categories = [
+            {
+                'name': row[0],
+                'tool_count': row[1],
+                'icon': default_icons.get(row[0], '🧰')
+            }
+            for row in category_rows if row[0]
+        ]
+
         return render_template('home.html', tools=tools, prompts=prompts, posts=posts, categories=categories)
     except Exception as e:
         # If there's an error, return empty lists
@@ -182,7 +204,9 @@ def categories():
         pagination = tools.paginate(page=page, per_page=per_page, error_out=False)
         tools = pagination.items
         
-        categories = Category.query.all()
+        # Build categories list from Tool.category for the dropdown
+        category_names = db.session.query(Tool.category).distinct().all()
+        categories = [{'name': c[0]} for c in category_names if c[0]]
         
         return render_template('categories.html', 
                              tools=tools, 

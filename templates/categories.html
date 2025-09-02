@@ -289,14 +289,10 @@
         });
 
         listView.addEventListener('click', function() {
-            toolsContainer.className = 'space-y-4';
+            // Use a single-column grid to mimic list without altering card styles
+            toolsContainer.className = 'grid grid-cols-1 gap-6';
             listView.className = 'px-2 py-2 bg-blue-600 text-white rounded-lg text-sm';
             gridView.className = 'px-2 py-2 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-lg text-sm';
-            
-            // Update tool cards for list view
-            document.querySelectorAll('.tool-card').forEach(card => {
-                card.className = 'tool-card bg-white rounded-xl border border-gray-100 p-6 hover:shadow-lg transition-all duration-200 hover:border-blue-200 group flex items-center space-x-6';
-            });
         });
 
         // Filter Change Handler
