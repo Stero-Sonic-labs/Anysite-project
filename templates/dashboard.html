@@ -2,6 +2,45 @@
 
 {% block title %}Dashboard - Your AI Tools Hub{% endblock %}
 
+{% block head_extra %}
+<style>
+    .tool-card, .prompt-card {
+        transition: all 0.2s ease;
+        position: relative;
+    }
+    
+    .tool-card:hover, .prompt-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        background-color: rgba(59, 130, 246, 0.05);
+    }
+    
+    .tool-card::after, .prompt-card::after {
+        content: 'Click to view details';
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        font-size: 10px;
+        color: #6b7280;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+        pointer-events: none;
+    }
+    
+    .tool-card:hover::after, .prompt-card:hover::after {
+        opacity: 1;
+    }
+    
+    .cursor-pointer {
+        cursor: pointer;
+    }
+    
+    .dark .tool-card:hover, .dark .prompt-card:hover {
+        background-color: rgba(59, 130, 246, 0.1);
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
     <!-- Header -->
@@ -93,43 +132,43 @@
                             </div>
                             <div class="flex items-center justify-between">
                                 <span class="text-xs text-gray-500 dark:text-gray-400">95% match</span>
-                                <button class="px-3 py-1 bg-blue-600 text-white text-xs font-medium rounded-lg hover:bg-blue-700 transition-colors">
+                                <button class="px-3 py-1 bg-blue-600 text-white text-xs font-medium rounded-lg hover:bg-blue-700 transition-colors" data-tooltip="Learn more about ChatGPT">
                                     Explore
                                 </button>
                             </div>
                         </div>
 
-                                                 <div class="bg-gradient-to-r from-green-50 to-blue-50 dark:from-green-900/20 dark:to-blue-900/20 rounded-lg p-4 border border-green-200 dark:border-green-700">
-                             <div class="flex items-center space-x-3 mb-3">
-                                 <div class="text-2xl">🎨</div>
-                                 <div>
-                                     <h3 class="font-semibold text-gray-900 dark:text-white">Midjourney</h3>
-                                     <p class="text-sm text-gray-600 dark:text-gray-400">Perfect for your design needs</p>
-                                 </div>
-                             </div>
-                             <div class="flex items-center justify-between">
-                                 <span class="text-xs text-gray-500 dark:text-gray-400">88% match</span>
-                                 <button class="px-3 py-1 bg-green-600 text-white text-xs font-medium rounded-lg hover:bg-green-700 transition-colors">
-                                     Explore
-                                 </button>
-                             </div>
-                         </div>
+                        <div class="bg-gradient-to-r from-green-50 to-blue-50 dark:from-green-900/20 dark:to-blue-900/20 rounded-lg p-4 border border-green-200 dark:border-green-700">
+                            <div class="flex items-center space-x-3 mb-3">
+                                <div class="text-2xl">🎨</div>
+                                <div>
+                                    <h3 class="font-semibold text-gray-900 dark:text-white">Midjourney</h3>
+                                    <p class="text-sm text-gray-600 dark:text-gray-400">Perfect for your design needs</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs text-gray-500 dark:text-gray-400">88% match</span>
+                                <button class="px-3 py-1 bg-green-600 text-white text-xs font-medium rounded-lg hover:bg-green-700 transition-colors" data-tooltip="Learn more about Midjourney">
+                                    Explore
+                                </button>
+                            </div>
+                        </div>
 
-                         <div class="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-lg p-4 border border-purple-200 dark:border-purple-700">
-                             <div class="flex items-center space-x-3 mb-3">
-                                 <div class="text-2xl">💻</div>
-                                 <div>
-                                     <h3 class="font-semibold text-gray-900 dark:text-white">GitHub Copilot</h3>
-                                     <p class="text-sm text-gray-600 dark:text-gray-400">Boost your coding productivity</p>
-                                 </div>
-                             </div>
-                             <div class="flex items-center justify-between">
-                                 <span class="text-xs text-gray-500 dark:text-gray-400">92% match</span>
-                                 <button class="px-3 py-1 bg-purple-600 text-white text-xs font-medium rounded-lg hover:bg-purple-700 transition-colors">
-                                     Explore
-                                 </button>
-                             </div>
-                         </div>
+                        <div class="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-lg p-4 border border-purple-200 dark:border-purple-700">
+                            <div class="flex items-center space-x-3 mb-3">
+                                <div class="text-2xl">💻</div>
+                                <div>
+                                    <h3 class="font-semibold text-gray-900 dark:text-white">GitHub Copilot</h3>
+                                    <p class="text-sm text-gray-600 dark:text-gray-400">Boost your coding productivity</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs text-gray-500 dark:text-gray-400">92% match</span>
+                                <button class="px-3 py-1 bg-purple-600 text-white text-xs font-medium rounded-lg hover:bg-purple-700 transition-colors" data-tooltip="Learn more about GitHub Copilot">
+                                    Explore
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -143,7 +182,7 @@
                     {% if saved_tools %}
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {% for tool in saved_tools %}
-                        <div class="flex items-center space-x-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors">
+                        <div class="flex items-center space-x-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors cursor-pointer tool-card" data-tool-id="{{ tool.id }}">
                             <div class="text-2xl">{{ tool.logo }}</div>
                             <div class="flex-1">
                                 <h3 class="font-medium text-gray-900 dark:text-white">{{ tool.name }}</h3>
@@ -188,7 +227,7 @@
                     {% if saved_prompts %}
                     <div class="space-y-4">
                         {% for prompt in saved_prompts %}
-                        <div class="flex items-center justify-between p-3 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors">
+                        <div class="flex items-center justify-between p-3 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors cursor-pointer prompt-card" data-prompt-id="{{ prompt.id }}">
                             <div class="flex items-center space-x-3">
                                 <div class="text-xl">
                                     {% if prompt.category == 'Writing' %}✍️
@@ -203,7 +242,7 @@
                                 </div>
                             </div>
                             <div class="flex items-center space-x-2">
-                                <button class="px-3 py-1 bg-purple-100 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 text-xs font-medium rounded-lg hover:bg-purple-200 dark:hover:bg-purple-900/30 transition-colors">
+                                <button class="px-3 py-1 bg-purple-100 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 text-xs font-medium rounded-lg hover:bg-purple-200 dark:hover:bg-purple-900/30 transition-colors test-prompt">
                                     Test
                                 </button>
                                 <button class="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 remove-bookmark" data-type="prompt" data-id="{{ prompt.id }}">
@@ -551,27 +590,104 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Test prompt functionality
-    document.querySelectorAll('button:contains("Test")').forEach(btn => {
-        btn.addEventListener('click', function() {
-            showNotification('Opening prompt test interface...', 'info');
-            // In a real app, this would open the test modal
-        });
+    document.querySelectorAll('button').forEach(btn => {
+        if (btn.textContent.trim() === 'Test') {
+            btn.addEventListener('click', function() {
+                const promptCard = this.closest('.flex');
+                const promptTitle = promptCard.querySelector('h3').textContent;
+                showNotification(`Opening prompt test interface for: ${promptTitle}`, 'info');
+                // In a real app, this would open the test modal
+                // For now, redirect to prompts page
+                setTimeout(() => {
+                    window.location.href = '/prompts';
+                }, 1500);
+            });
+        }
     });
 
     // Explore tool functionality
-    document.querySelectorAll('button:contains("Explore")').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const toolCard = this.closest('.bg-gradient-to-r');
-            const toolName = toolCard.querySelector('h3').textContent;
-            showNotification(`Opening ${toolName} details...`, 'info');
+    document.querySelectorAll('.tool-card').forEach(card => {
+        card.addEventListener('click', function(e) {
+            // Don't trigger if clicking on the remove bookmark button
+            if (e.target.closest('.remove-bookmark')) {
+                return;
+            }
+            
+            const toolId = this.dataset.toolId;
+            
+            // Add loading state
+            this.style.opacity = '0.7';
+            this.style.pointerEvents = 'none';
+            
+            showNotification(`Opening tool details for ID: ${toolId}`, 'info');
+            
+            // In a real app, this would open the tool details modal
+            // For now, redirect to tool detail page
+            setTimeout(() => {
+                window.location.href = `/tool/${toolId}`;
+            }, 1500);
+        });
+    });
+
+    // Explore prompt functionality
+    document.querySelectorAll('.prompt-card').forEach(card => {
+        card.addEventListener('click', function(e) {
+            // Don't trigger if clicking on the remove bookmark button or test button
+            if (e.target.closest('.remove-bookmark') || e.target.closest('.test-prompt')) {
+                return;
+            }
+            
+            const promptId = this.dataset.promptId;
+            
+            // Add loading state
+            this.style.opacity = '0.7';
+            this.style.pointerEvents = 'none';
+            
+            showNotification(`Opening prompt details for ID: ${promptId}`, 'info');
+            
+            // In a real app, this would open the prompt details modal
+            // For now, redirect to prompt detail page
+            setTimeout(() => {
+                window.location.href = `/prompt/${promptId}`;
+            }, 1500);
         });
     });
 
     // Follow category functionality
-    document.querySelectorAll('button:contains("Follow More Categories")').forEach(btn => {
-        btn.addEventListener('click', function() {
-            showNotification('Opening category browser...', 'info');
-        });
+    document.querySelectorAll('button').forEach(btn => {
+        if (btn.textContent.trim() === '+ Follow More Categories') {
+            btn.addEventListener('click', function() {
+                showNotification('Opening category browser...', 'info');
+                // Redirect to categories page
+                setTimeout(() => {
+                    window.location.href = '/categories';
+                }, 1000);
+            });
+        }
+    });
+
+    // View all notifications functionality
+    document.querySelectorAll('button').forEach(btn => {
+        if (btn.textContent.trim() === 'View All Notifications') {
+            btn.addEventListener('click', function() {
+                showNotification('Opening notifications panel...', 'info');
+                // In a real app, this would open a notifications modal
+                // For now, just show a demo message
+            });
+        }
+    });
+
+    // View all recommendations functionality
+    document.querySelectorAll('button').forEach(btn => {
+        if (btn.textContent.trim() === 'View All') {
+            btn.addEventListener('click', function() {
+                showNotification('Opening AI recommendations...', 'info');
+                // Redirect to AI agent page
+                setTimeout(() => {
+                    window.location.href = '/agent';
+                }, 1000);
+            });
+        }
     });
 
     // Notification helper
@@ -582,15 +698,75 @@ document.addEventListener('DOMContentLoaded', function() {
         else if (type === 'error') bgColor = 'bg-red-500';
         else if (type === 'warning') bgColor = 'bg-yellow-500';
         
-        notification.className = `fixed top-4 right-4 px-6 py-3 rounded-lg text-white font-medium z-50 ${bgColor}`;
+        notification.className = `fixed top-4 right-4 px-6 py-3 rounded-lg text-white font-medium z-50 ${bgColor} shadow-lg`;
         notification.textContent = message;
         
         document.body.appendChild(notification);
         
+        // Add animation
+        notification.style.transform = 'translateX(100%)';
+        notification.style.transition = 'transform 0.3s ease';
+        
         setTimeout(() => {
-            notification.remove();
+            notification.style.transform = 'translateX(0)';
+        }, 100);
+        
+        setTimeout(() => {
+            notification.style.transform = 'translateX(100%)';
+            setTimeout(() => {
+                notification.remove();
+            }, 300);
         }, 3000);
     }
+
+    // Add hover effects for interactive elements
+    document.querySelectorAll('.card-hover').forEach(card => {
+        card.addEventListener('mouseenter', function() {
+            this.style.transform = 'translateY(-4px)';
+        });
+        
+        card.addEventListener('mouseleave', function() {
+            this.style.transform = 'translateY(0)';
+        });
+    });
+
+    // Initialize tooltips for better UX
+    document.querySelectorAll('[data-tooltip]').forEach(element => {
+        element.addEventListener('mouseenter', function() {
+            const tooltip = document.createElement('div');
+            tooltip.className = 'absolute z-50 px-2 py-1 text-sm text-white bg-gray-900 rounded shadow-lg';
+            tooltip.textContent = this.dataset.tooltip;
+            tooltip.style.top = (this.offsetTop - 30) + 'px';
+            tooltip.style.left = (this.offsetLeft + this.offsetWidth / 2) + 'px';
+            tooltip.style.transform = 'translateX(-50%)';
+            
+            this.appendChild(tooltip);
+        });
+        
+        element.addEventListener('mouseleave', function() {
+            const tooltip = this.querySelector('div');
+            if (tooltip) tooltip.remove();
+        });
+    });
+
+    // Add loading states for better UX
+    document.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', function() {
+            if (this.classList.contains('loading')) return;
+            
+            const originalText = this.textContent;
+            this.classList.add('loading');
+            this.textContent = 'Loading...';
+            this.disabled = true;
+            
+            // Reset after a delay (in real app, this would be after API call)
+            setTimeout(() => {
+                this.classList.remove('loading');
+                this.textContent = originalText;
+                this.disabled = false;
+            }, 2000);
+        });
+    });
 });
 </script>
 {% endblock %}

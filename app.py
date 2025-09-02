@@ -704,6 +704,11 @@ def tool_detail(tool_id):
     tool = Tool.query.get_or_404(tool_id)
     return render_template('tool_detail.html', tool=tool)
 
+@app.route('/prompt/<int:prompt_id>')
+def prompt_detail(prompt_id):
+    prompt = Prompt.query.get_or_404(prompt_id)
+    return render_template('prompt_detail.html', prompt=prompt)
+
 @app.route('/agent')
 def ai_agent():
     return render_template('ai_agent.html')
@@ -1021,6 +1026,40 @@ def bookmark_prompt(prompt_id):
         'message': message,
         'action': action
     })
+
+# New route specifically for removing bookmarks
+@app.route('/api/bookmark/remove/<string:item_type>/<int:item_id>', methods=['POST'])
+@login_required
+def remove_bookmark(item_type, item_id):
+    if item_type == 'tool':
+        bookmark = ToolBookmark.query.filter_by(
+            user_id=current_user.id, 
+            tool_id=item_id
+        ).first()
+        if bookmark:
+            db.session.delete(bookmark)
+            db.session.commit()
+            return jsonify({
+                'success': True,
+                'message': 'Tool removed from bookmarks'
+            })
+    elif item_type == 'prompt':
+        bookmark = PromptBookmark.query.filter_by(
+            user_id=current_user.id, 
+            prompt_id=item_id
+        ).first()
+        if bookmark:
+            db.session.delete(bookmark)
+            db.session.commit()
+            return jsonify({
+                'success': True,
+                'message': 'Prompt removed from bookmarks'
+            })
+    
+    return jsonify({
+        'success': False,
+        'message': 'Bookmark not found'
+    }), 404
 
 @app.route('/api/vote/post/<int:post_id>', methods=['POST'])
 @login_required
