@@ -1,7 +1,7 @@
 from flask import Flask, render_template, request, jsonify, redirect, url_for, session
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
-from models import db, User, Tool, Prompt, Post, Category, ToolBookmark, PromptBookmark, ToolVote, PromptVote, PostVote, FollowedCategory, UserActivity, UserNotification, PromptLike, PostLike
+from models import db, User, Tool, Prompt, Post, Category, ToolBookmark, PromptBookmark, ToolVote, PromptVote, PostVote, FollowedCategory, UserActivity, UserNotification, PromptLike, PostLike, ToolReview, PostComment
 import json
 import os
 
@@ -109,9 +109,14 @@ def load_user(user_id):
 @app.route('/')
 def home():
     try:
-        tools = Tool.query.limit(6).all()
-        prompts = Prompt.query.limit(3).all()
-        posts = Post.query.limit(3).all()
+        # Trending tools: recent reviews and rating weight, fallback to rating/review_count
+        tools = Tool.query.order_by(Tool.review_count.desc(), Tool.rating.desc()).limit(6).all()
+
+        # Trending prompts by likes then upvotes
+        prompts = Prompt.query.order_by(Prompt.likes.desc(), (Prompt.upvotes - Prompt.downvotes).desc()).limit(3).all()
+
+        # Trending posts by likes then upvotes/comments
+        posts = Post.query.order_by(Post.likes.desc(), Post.upvotes.desc(), Post.comments.desc()).limit(3).all()
 
         # Build categories from Tool.category with counts for the home page
         category_rows = db.session.query(
@@ -219,6 +224,88 @@ def categories():
     except Exception as e:
         return render_template('categories.html', tools=[], categories=[], 
                              search='', selected_category='All', selected_pricing='All', sort_by='popularity')
+
+# Reviews API
+@app.route('/api/tool/<int:tool_id>/reviews', methods=['GET', 'POST'])
+def tool_reviews(tool_id):
+    tool = Tool.query.get_or_404(tool_id)
+
+    if request.method == 'POST':
+        if not current_user.is_authenticated:
+            return jsonify({'success': False, 'message': 'Login required'}), 401
+
+        data = request.get_json() or {}
+        rating = int(data.get('rating', 0))
+        content = (data.get('content') or '').strip()
+
+        if rating < 1 or rating > 5:
+            return jsonify({'success': False, 'message': 'Rating must be 1-5'}), 400
+
+        # Upsert user's review for the tool
+        review = ToolReview.query.filter_by(user_id=current_user.id, tool_id=tool_id).first()
+        if review:
+            review.rating = rating
+            review.content = content
+        else:
+            review = ToolReview(user_id=current_user.id, tool_id=tool_id, rating=rating, content=content)
+            db.session.add(review)
+
+        # Recalculate tool rating and review count
+        db.session.flush()
+        stats = db.session.query(db.func.count(ToolReview.id), db.func.avg(ToolReview.rating)).filter_by(tool_id=tool_id).first()
+        tool.review_count = int(stats[0] or 0)
+        tool.rating = float(stats[1] or 0.0)
+
+        # Award activity points
+        if review:
+            record_activity(current_user.id, 'review_tool', 3, f'Reviewed {tool.name}')
+            check_badge_conditions(current_user)
+
+        db.session.commit()
+        return jsonify({'success': True, 'message': 'Review saved', 'rating': tool.rating, 'review_count': tool.review_count})
+
+    # GET
+    reviews = ToolReview.query.filter_by(tool_id=tool_id).order_by(ToolReview.created_at.desc()).all()
+    return jsonify([
+        {
+            'id': r.id,
+            'user': r.user.username,
+            'rating': r.rating,
+            'content': r.content,
+            'created_at': r.created_at.isoformat()
+        } for r in reviews
+    ])
+
+# Post comments API
+@app.route('/api/post/<int:post_id>/comments', methods=['GET', 'POST'])
+def post_comments(post_id):
+    post = Post.query.get_or_404(post_id)
+
+    if request.method == 'POST':
+        if not current_user.is_authenticated:
+            return jsonify({'success': False, 'message': 'Login required'}), 401
+        data = request.get_json() or {}
+        content = (data.get('content') or '').strip()
+        if not content:
+            return jsonify({'success': False, 'message': 'Comment cannot be empty'}), 400
+
+        comment = PostComment(post_id=post_id, user_id=current_user.id, content=content)
+        db.session.add(comment)
+        # Update post comments count
+        post.comments = (post.comments or 0) + 1
+        db.session.commit()
+        return jsonify({'success': True, 'message': 'Comment added', 'comments': post.comments})
+
+    # GET
+    comments = PostComment.query.filter_by(post_id=post_id).order_by(PostComment.created_at.asc()).all()
+    return jsonify([
+        {
+            'id': c.id,
+            'user': c.user.username,
+            'content': c.content,
+            'created_at': c.created_at.isoformat()
+        } for c in comments
+    ])
 
 @app.route('/search')
 def search():

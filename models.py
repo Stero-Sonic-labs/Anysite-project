@@ -52,7 +52,7 @@ class Tool(db.Model):
     description = db.Column(db.Text, nullable=False)
     short_description = db.Column(db.String(200), nullable=False)
     logo = db.Column(db.String(10), nullable=False)
-    category = db.Column(db.String(50), nullable=False)
+    category = db.Column(db.String(50), nullable=False)  # Keep for backward compatibility
     rating = db.Column(db.Float, default=0.0)
     review_count = db.Column(db.Integer, default=0)
     pricing = db.Column(db.String(20), nullable=False)
@@ -60,6 +60,65 @@ class Tool(db.Model):
     features = db.Column(db.Text, default='[]')  # JSON string
     integrations = db.Column(db.Text, default='[]')  # JSON string
     tags = db.Column(db.Text, default='[]')  # JSON string
+    
+    def get_all_categories(self):
+        """Get all categories this tool belongs to"""
+        categories = [rel.category_name for rel in self.category_relationships]
+        
+        # Also parse the main category field for backward compatibility
+        if self.category:
+            if ' & ' in self.category:
+                # Split merged categories
+                merged_cats = [cat.strip() for cat in self.category.split(' & ')]
+                categories.extend(merged_cats)
+            else:
+                categories.append(self.category)
+        
+        # Remove duplicates and sort
+        return sorted(list(set(categories)))
+    
+    def get_merged_category_string(self):
+        """Get a merged category string for display (e.g., 'Design & Image Generation')"""
+        categories = self.get_all_categories()
+        if len(categories) <= 1:
+            return categories[0] if categories else 'Uncategorized'
+        return ' & '.join(categories)
+    
+    def add_category(self, category_name):
+        """Add a new category to this tool"""
+        if not category_name:
+            return
+        
+        # Check if category already exists
+        existing = ToolCategory.query.filter_by(
+            tool_id=self.id, 
+            category_name=category_name
+        ).first()
+        
+        if not existing:
+            new_category = ToolCategory(
+                tool_id=self.id,
+                category_name=category_name
+            )
+            db.session.add(new_category)
+            
+            # Also update the main category field for backward compatibility
+            if not self.category:
+                self.category = category_name
+            elif self.category != category_name:
+                # Merge categories in the main field, avoiding duplicates
+                current_categories = self.get_all_categories()
+                if category_name not in current_categories:
+                    # Clean up the main category field to avoid duplication
+                    if ' & ' in self.category:
+                        # Split existing categories and add new one
+                        existing_cats = [cat.strip() for cat in self.category.split(' & ')]
+                        if category_name not in existing_cats:
+                            existing_cats.append(category_name)
+                            self.category = ' & '.join(sorted(existing_cats))
+                    else:
+                        # Simple case: just add the new category
+                        self.category = f"{self.category} & {category_name}"
 
 class Prompt(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -95,6 +154,18 @@ class Category(db.Model):
     tool_count = db.Column(db.Integer, default=0)
 
 # New models for user actions
+
+class ToolCategory(db.Model):
+    """Many-to-many relationship between tools and categories"""
+    id = db.Column(db.Integer, primary_key=True)
+    tool_id = db.Column(db.Integer, db.ForeignKey('tool.id', ondelete='CASCADE'), nullable=False)
+    category_name = db.Column(db.String(50), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    tool = db.relationship('Tool', backref='category_relationships')
+    
+    # Ensure unique tool-category combinations
+    __table_args__ = (db.UniqueConstraint('tool_id', 'category_name', name='unique_tool_category'),)
 
 class ToolBookmark(db.Model):
     """User bookmarks for tools"""
@@ -207,3 +278,28 @@ class PostLike(db.Model):
     
     # Ensure a user can only like a post once
     __table_args__ = (db.UniqueConstraint('user_id', 'post_id', name='unique_post_like'),)
+
+class ToolReview(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    tool_id = db.Column(db.Integer, db.ForeignKey('tool.id'), nullable=False)
+    rating = db.Column(db.Integer, nullable=False)
+    content = db.Column(db.Text, default='')
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    user = db.relationship('User', backref='tool_reviews')
+    tool = db.relationship('Tool', backref='reviews')
+
+    # One review per user per tool
+    __table_args__ = (db.UniqueConstraint('user_id', 'tool_id', name='unique_tool_review'),)
+
+class PostComment(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    post_id = db.Column(db.Integer, db.ForeignKey('post.id'), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    content = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    user = db.relationship('User', backref='post_comments')
+    post = db.relationship('Post', backref='comments_relationship')
