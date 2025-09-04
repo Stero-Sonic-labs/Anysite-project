@@ -453,47 +453,14 @@
                         <div id="commentsList" class="space-y-5">
                             <!-- Comments will be loaded dynamically here -->
                         </div>
-                        
-                        <!-- Reply Modal -->
-                        <div id="replyModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
-                            <div class="flex items-center justify-center min-h-screen p-4">
-                                <div class="bg-white dark:bg-gray-800 rounded-xl max-w-2xl w-full">
-                                    <div class="p-6">
-                                        <div class="flex items-center justify-between mb-4">
-                                            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Reply to Comment</h3>
-                                            <button id="closeReplyModal" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
-                                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                                                </svg>
-                                            </button>
-                                        </div>
-                                        <div class="mb-4 p-3 bg-gray-50 dark:bg-gray-700 rounded-lg">
-                                            <p class="text-sm text-gray-600 dark:text-gray-300" id="replyToComment"></p>
-                                        </div>
-                                        <textarea
-                                            id="replyTextarea"
-                                            placeholder="Write your reply..."
-                                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                            rows="4"
-                                        ></textarea>
-                                        <div class="mt-4 flex justify-end space-x-3">
-                                            <button id="cancelReply" class="px-4 py-2 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                                                Cancel
-                                            </button>
-                                            <button id="postReplyBtn" class="px-4 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors">
-                                                Post Reply
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+
 {% endblock %}
 
 {% block scripts %}
@@ -819,6 +786,62 @@ document.addEventListener('DOMContentLoaded', function() {
     // Global variables for comment functionality
     let currentPostId = null;
     let currentCommentId = null;
+    
+    // Test function for reply functionality
+    window.testReply = function() {
+        console.log('=== TESTING REPLY FUNCTIONALITY ===');
+        const replyButtons = document.querySelectorAll('.reply-to-comment');
+        const replyForms = document.querySelectorAll('.reply-form');
+        
+        console.log('Reply buttons found:', replyButtons.length);
+        console.log('Reply forms found:', replyForms.length);
+        
+        if (replyButtons.length > 0) {
+            console.log('Testing first reply button...');
+            replyButtons[0].click();
+        } else {
+            console.log('No reply buttons found');
+        }
+    };
+    
+    // Test function to manually show reply form
+    window.showReplyForm = function() {
+        console.log('=== MANUALLY SHOWING REPLY FORM ===');
+        const replyForms = document.querySelectorAll('.reply-form');
+        console.log('Reply forms found:', replyForms.length);
+        
+        if (replyForms.length > 0) {
+            const firstForm = replyForms[0];
+            console.log('Showing first reply form...');
+            firstForm.classList.remove('hidden');
+            console.log('Form classes after show:', firstForm.className);
+            console.log('Form should now be visible');
+        } else {
+            console.log('No reply forms found');
+        }
+    };
+    
+    // Test function to check event delegation
+    window.testEventDelegation = function() {
+        console.log('=== TESTING EVENT DELEGATION ===');
+        const commentsList = document.getElementById('commentsList');
+        console.log('Comments list element:', commentsList);
+        console.log('Event listeners attached:', eventListenersAttached);
+        
+        // Simulate a click event
+        if (commentsList) {
+            const replyButton = commentsList.querySelector('.reply-to-comment');
+            if (replyButton) {
+                console.log('Found reply button, simulating click...');
+                replyButton.click();
+            } else {
+                console.log('No reply button found in comments list');
+            }
+        }
+    };
+    
+    
+    
 
     // Comment posting functionality
     const postCommentBtn = document.getElementById('postCommentBtn');
@@ -827,6 +850,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (postCommentBtn && commentTextarea) {
         postCommentBtn.addEventListener('click', function() {
             const commentText = commentTextarea.value.trim();
+            
             if (!commentText) {
                 showNotification('Please enter a comment', 'warning');
                 return;
@@ -852,13 +876,19 @@ document.addEventListener('DOMContentLoaded', function() {
                     content: commentText
                 })
             })
-            .then(response => response.json())
+            .then(response => {
+                if (response.redirected) {
+                    showNotification('Please login to post comments', 'warning');
+                    return null;
+                }
+                return response.json();
+            })
             .then(data => {
-                if (data.success) {
+                if (data && data.success) {
                     commentTextarea.value = '';
                     loadComments(currentPostId);
                     showNotification('Comment posted successfully!', 'success');
-                } else {
+                } else if (data) {
                     showNotification(data.message || 'Error posting comment', 'error');
                 }
             })
@@ -905,7 +935,7 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
         
-        commentsList.innerHTML = comments.map(comment => `
+        const htmlContent = comments.map(comment => `
             <div class="border-b border-gray-200 dark:border-gray-600 pb-4" data-comment-id="${comment.id}">
                 <div class="flex items-start space-x-3">
                     <div class="text-xl">${comment.author.avatar || '👤'}</div>
@@ -926,6 +956,26 @@ document.addEventListener('DOMContentLoaded', function() {
                                 Reply
                             </button>
                         </div>
+                        
+                        <!-- Inline Reply Form (hidden by default) -->
+                        <div class="reply-form mt-3 hidden" data-comment-id="${comment.id}">
+                            <div class="bg-gray-50 dark:bg-gray-700 rounded-lg p-3">
+                                <textarea 
+                                    class="reply-textarea w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-gray-800 text-gray-900 dark:text-white resize-none" 
+                                    placeholder="Write your reply..."
+                                    rows="3"
+                                ></textarea>
+                                <div class="mt-2 flex justify-end space-x-2">
+                                    <button class="cancel-reply px-3 py-1 text-xs text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors">
+                                        Cancel
+                                    </button>
+                                    <button class="post-reply px-3 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700 transition-colors" data-comment-id="${comment.id}">
+                                        Post Reply
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
                         
                         <!-- Replies -->
                         ${comment.replies && comment.replies.length > 0 ? `
@@ -957,18 +1007,52 @@ document.addEventListener('DOMContentLoaded', function() {
             </div>
         `).join('');
         
+        commentsList.innerHTML = htmlContent;
+        
+        console.log('HTML content set, now attaching event listeners...');
+        console.log('Reply buttons in DOM after HTML set:', document.querySelectorAll('.reply-to-comment').length);
+        console.log('Reply forms in DOM after HTML set:', document.querySelectorAll('.reply-form').length);
+        
         // Attach event listeners to new comment elements
         attachCommentEventListeners();
     }
 
+    // Global flag to ensure event listeners are only attached once
+    let eventListenersAttached = false;
+
     // Function to attach event listeners to comment elements
     function attachCommentEventListeners() {
-        // Comment like functionality
-        document.querySelectorAll('.like-comment').forEach(btn => {
-            btn.addEventListener('click', function() {
-                const commentId = this.dataset.commentId;
-                const icon = this.querySelector('svg');
-                const likeCount = this.querySelector('.like-count');
+        console.log('Attaching comment event listeners...');
+        console.log('Reply buttons found:', document.querySelectorAll('.reply-to-comment').length);
+        console.log('Reply forms found:', document.querySelectorAll('.reply-form').length);
+        
+        // Only attach event delegation once
+        if (eventListenersAttached) {
+            console.log('Event listeners already attached, skipping...');
+            return;
+        }
+        
+        const commentsList = document.getElementById('commentsList');
+        if (!commentsList) {
+            console.error('Comments list container not found');
+            return;
+        }
+        
+        console.log('Setting up event delegation for comments list...');
+        
+        // Single event listener for all comment interactions
+        commentsList.addEventListener('click', function(e) {
+            console.log('Click detected on comments list:', e.target);
+            
+            // Handle comment likes
+            if (e.target.closest('.like-comment')) {
+                e.preventDefault();
+                const btn = e.target.closest('.like-comment');
+                const commentId = btn.dataset.commentId;
+                const icon = btn.querySelector('svg');
+                const likeCount = btn.querySelector('.like-count');
+                
+                console.log('Like button clicked for comment:', commentId);
                 
                 // Make API call to like/unlike comment
                 fetch(`/api/like/comment/${commentId}`, {
@@ -977,53 +1061,172 @@ document.addEventListener('DOMContentLoaded', function() {
                         'Content-Type': 'application/json',
                     }
                 })
-                .then(response => response.json())
+                .then(response => {
+                    if (response.redirected) {
+                        showNotification('Please login to like comments', 'warning');
+                        return null;
+                    }
+                    return response.json();
+                })
                 .then(data => {
-                    if (data.success) {
+                    if (data && data.success) {
                         // Update like count
                         if (likeCount) likeCount.textContent = data.likes;
                         
                         // Update button state based on action
                         if (data.action === 'like') {
-                            this.classList.add('liked', 'text-red-500');
-                            this.classList.remove('text-gray-500', 'dark:text-gray-400');
+                            btn.classList.add('liked', 'text-red-500');
+                            btn.classList.remove('text-gray-500', 'dark:text-gray-400');
                             icon.classList.add('fill-current');
                         } else {
-                            this.classList.remove('liked', 'text-red-500');
-                            this.classList.add('text-gray-500', 'dark:text-gray-400');
+                            btn.classList.remove('liked', 'text-red-500');
+                            btn.classList.add('text-gray-500', 'dark:text-gray-400');
                             icon.classList.remove('fill-current');
                         }
                         
                         showNotification(data.message, 'success');
-                    } else {
+                    } else if (data) {
                         showNotification('Error recording like', 'error');
                     }
                 })
                 .catch(error => {
                     showNotification('Error recording like', 'error');
                 });
-            });
-        });
-
-        // Reply to comment functionality
-        document.querySelectorAll('.reply-to-comment').forEach(btn => {
-            btn.addEventListener('click', function() {
-                const commentId = this.dataset.commentId;
-                const commentElement = this.closest('[data-comment-id]');
-                const commentText = commentElement.querySelector('p').textContent;
+            }
+            
+            // Handle reply button clicks
+            else if (e.target.closest('.reply-to-comment')) {
+                e.preventDefault();
+                e.stopPropagation();
                 
-                currentCommentId = commentId;
+                const btn = e.target.closest('.reply-to-comment');
+                console.log('Reply button clicked!', btn);
                 
-                // Show reply modal
-                const replyModal = document.getElementById('replyModal');
-                const replyToComment = document.getElementById('replyToComment');
-                const replyTextarea = document.getElementById('replyTextarea');
+                const commentId = btn.dataset.commentId;
+                const commentElement = btn.closest('[data-comment-id]');
                 
-                replyToComment.textContent = commentText;
+                console.log('Comment ID:', commentId);
+                console.log('Comment element:', commentElement);
+                
+                if (!commentElement) {
+                    console.error('Could not find comment element');
+                    return;
+                }
+                
+                // Find the reply form for this comment
+                const replyForm = commentElement.querySelector('.reply-form');
+                console.log('Reply form found:', replyForm);
+                
+                if (!replyForm) {
+                    console.error('Reply form not found for comment:', commentId);
+                    return;
+                }
+                
+                const replyTextarea = replyForm.querySelector('.reply-textarea');
+                console.log('Reply textarea found:', replyTextarea);
+                
+                // Hide any other open reply forms
+                document.querySelectorAll('.reply-form').forEach(form => {
+                    if (form !== replyForm) {
+                        form.classList.add('hidden');
+                    }
+                });
+                
+                // Show this reply form
+                console.log('Before showing form - classes:', replyForm.className);
+                replyForm.classList.remove('hidden');
+                console.log('After showing form - classes:', replyForm.className);
+                
+                if (replyTextarea) {
+                    replyTextarea.focus();
+                    console.log('Focused on textarea');
+                }
+                
+                console.log('Reply form should now be visible');
+            }
+            
+            // Handle cancel reply
+            else if (e.target.closest('.cancel-reply')) {
+                e.preventDefault();
+                const btn = e.target.closest('.cancel-reply');
+                const replyForm = btn.closest('.reply-form');
+                const replyTextarea = replyForm.querySelector('.reply-textarea');
+                
+                // Clear text and hide form
                 replyTextarea.value = '';
-                replyModal.classList.remove('hidden');
-            });
+                replyForm.classList.add('hidden');
+                console.log('Reply cancelled');
+            }
+            
+            // Handle post reply
+            else if (e.target.closest('.post-reply')) {
+                e.preventDefault();
+                const btn = e.target.closest('.post-reply');
+                const commentId = btn.dataset.commentId;
+                const replyForm = btn.closest('.reply-form');
+                const replyTextarea = replyForm.querySelector('.reply-textarea');
+                const replyText = replyTextarea.value.trim();
+                
+                console.log('Post reply clicked for comment:', commentId);
+                
+                if (!replyText) {
+                    showNotification('Please enter a reply', 'warning');
+                    return;
+                }
+                
+                if (!currentPostId) {
+                    showNotification('No post selected', 'error');
+                    return;
+                }
+                
+                // Disable button and show loading
+                const originalText = btn.textContent;
+                btn.textContent = 'Posting...';
+                btn.disabled = true;
+                
+                // Make API call to post reply
+                fetch(`/api/reply/comment/${commentId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        content: replyText
+                    })
+                })
+                .then(response => {
+                    if (response.redirected) {
+                        showNotification('Please login to post replies', 'warning');
+                        return null;
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data && data.success) {
+                        // Clear form and hide it
+                        replyTextarea.value = '';
+                        replyForm.classList.add('hidden');
+                        
+                        // Reload comments to show the new reply
+                        loadComments(currentPostId);
+                        showNotification('Reply posted successfully!', 'success');
+                    } else if (data) {
+                        showNotification(data.message || 'Error posting reply', 'error');
+                    }
+                })
+                .catch(error => {
+                    showNotification('Error posting reply', 'error');
+                })
+                .finally(() => {
+                    // Re-enable button
+                    btn.textContent = originalText;
+                    btn.disabled = false;
+                });
+            }
         });
+        
+        eventListenersAttached = true;
+        console.log('Event delegation setup complete');
 
         // Reply like functionality
         document.querySelectorAll('.like-reply').forEach(btn => {
@@ -1068,76 +1271,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Reply modal functionality
-    const replyModal = document.getElementById('replyModal');
-    const closeReplyModal = document.getElementById('closeReplyModal');
-    const cancelReply = document.getElementById('cancelReply');
-    const postReplyBtn = document.getElementById('postReplyBtn');
-    const replyTextarea = document.getElementById('replyTextarea');
-
-    function closeReplyModalFunc() {
-        replyModal.classList.add('hidden');
-        currentCommentId = null;
-    }
-
-    if (closeReplyModal) closeReplyModal.addEventListener('click', closeReplyModalFunc);
-    if (cancelReply) cancelReply.addEventListener('click', closeReplyModalFunc);
-
-    if (replyModal) {
-        replyModal.addEventListener('click', function(e) {
-            if (e.target === replyModal) {
-                closeReplyModalFunc();
-            }
-        });
-    }
-
-    if (postReplyBtn && replyTextarea) {
-        postReplyBtn.addEventListener('click', function() {
-            const replyText = replyTextarea.value.trim();
-            if (!replyText) {
-                showNotification('Please enter a reply', 'warning');
-                return;
-            }
-            
-            if (!currentCommentId) {
-                showNotification('No comment selected', 'error');
-                return;
-            }
-            
-            // Show loading state
-            const originalText = this.textContent;
-            this.textContent = 'Posting...';
-            this.disabled = true;
-            
-            // Make API call to post reply
-            fetch(`/api/reply/comment/${currentCommentId}`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    content: replyText
-                })
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    closeReplyModalFunc();
-                    loadComments(currentPostId);
-                    showNotification('Reply posted successfully!', 'success');
-                } else {
-                    showNotification(data.message || 'Error posting reply', 'error');
-                }
-            })
-            .catch(error => {
-                showNotification('Error posting reply', 'error');
-            })
-            .finally(() => {
-                this.textContent = originalText;
-                this.disabled = false;
-            });
-        });
-    }
 
     // Helper function to format time ago
     function formatTimeAgo(dateString) {
