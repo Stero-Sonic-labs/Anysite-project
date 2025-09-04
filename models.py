@@ -298,8 +298,25 @@ class PostComment(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     post_id = db.Column(db.Integer, db.ForeignKey('post.id'), nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    parent_comment_id = db.Column(db.Integer, db.ForeignKey('post_comment.id'), nullable=True)  # For replies
     content = db.Column(db.Text, nullable=False)
+    likes = db.Column(db.Integer, default=0)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     user = db.relationship('User', backref='post_comments')
     post = db.relationship('Post', backref='comments_relationship')
+    
+    # Self-referential relationship for replies
+    parent_comment = db.relationship('PostComment', remote_side=[id], backref='replies')
+
+class CommentLike(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    comment_id = db.Column(db.Integer, db.ForeignKey('post_comment.id'), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    user = db.relationship('User', backref='comment_likes')
+    comment = db.relationship('PostComment', backref='likes_relationship')
+
+    # One like per user per comment
+    __table_args__ = (db.UniqueConstraint('user_id', 'comment_id', name='unique_comment_like'),)

@@ -1,7 +1,7 @@
 from flask import Flask, render_template, request, jsonify, redirect, url_for, session
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
-from models import db, User, Tool, Prompt, Post, Category, ToolBookmark, PromptBookmark, ToolVote, PromptVote, PostVote, FollowedCategory, UserActivity, UserNotification, PromptLike, PostLike, ToolReview, PostComment
+from models import db, User, Tool, Prompt, Post, Category, ToolBookmark, PromptBookmark, ToolVote, PromptVote, PostVote, FollowedCategory, UserActivity, UserNotification, PromptLike, PostLike, ToolReview, PostComment, CommentLike
 import json
 import os
 
@@ -1714,6 +1714,209 @@ def get_post(post_id):
         'upvotes': post.upvotes or 0,
         'comments': post.comments or 0,
         'tags': json.loads(post.tags) if post.tags else []
+    })
+
+# Additional comment API endpoints to match frontend expectations
+@app.route('/api/comments/post/<int:post_id>', methods=['GET'])
+def get_comments_for_post(post_id):
+    """Get all comments for a specific post"""
+    post = Post.query.get_or_404(post_id)
+    # Get only top-level comments (not replies)
+    comments = PostComment.query.filter_by(post_id=post_id, parent_comment_id=None).order_by(PostComment.created_at.asc()).all()
+    
+    comments_data = []
+    for comment in comments:
+        # Get replies for this comment
+        replies = PostComment.query.filter_by(parent_comment_id=comment.id).order_by(PostComment.created_at.asc()).all()
+        replies_data = []
+        
+        for reply in replies:
+            reply_data = {
+                'id': reply.id,
+                'content': reply.content,
+                'created_at': reply.created_at.isoformat(),
+                'author': {
+                    'username': reply.user.username,
+                    'avatar': reply.user.avatar or '👤'
+                },
+                'likes': reply.likes or 0
+            }
+            replies_data.append(reply_data)
+        
+        comment_data = {
+            'id': comment.id,
+            'content': comment.content,
+            'created_at': comment.created_at.isoformat(),
+            'author': {
+                'username': comment.user.username,
+                'avatar': comment.user.avatar or '👤'
+            },
+            'likes': comment.likes or 0,
+            'replies': replies_data
+        }
+        comments_data.append(comment_data)
+    
+    return jsonify({
+        'success': True,
+        'comments': comments_data
+    })
+
+@app.route('/api/comment/post/<int:post_id>', methods=['POST'])
+@login_required
+def create_comment_for_post(post_id):
+    """Create a new comment for a specific post"""
+    post = Post.query.get_or_404(post_id)
+    data = request.get_json() or {}
+    content = (data.get('content') or '').strip()
+    
+    if not content:
+        return jsonify({
+            'success': False,
+            'message': 'Comment cannot be empty'
+        }), 400
+    
+    comment = PostComment(
+        post_id=post_id,
+        user_id=current_user.id,
+        content=content
+    )
+    db.session.add(comment)
+    
+    # Update post comments count
+    post.comments = (post.comments or 0) + 1
+    
+    # Record activity and award points
+    record_activity(current_user.id, 'comment_post', 2, f'Commented on post: {post.title}')
+    check_badge_conditions(current_user)
+    
+    db.session.commit()
+    
+    return jsonify({
+        'success': True,
+        'message': 'Comment posted successfully!',
+        'comment_id': comment.id,
+        'comments_count': post.comments
+    })
+
+@app.route('/api/like/comment/<int:comment_id>', methods=['POST'])
+@login_required
+def like_comment(comment_id):
+    """Like or unlike a comment"""
+    comment = PostComment.query.get_or_404(comment_id)
+    
+    # Check if user already liked this comment
+    existing_like = CommentLike.query.filter_by(
+        user_id=current_user.id,
+        comment_id=comment_id
+    ).first()
+    
+    if existing_like:
+        # Unlike
+        db.session.delete(existing_like)
+        comment.likes = max(0, (comment.likes or 0) - 1)
+        message = 'Comment unliked'
+        action = 'unlike'
+    else:
+        # Like
+        like = CommentLike(
+            user_id=current_user.id,
+            comment_id=comment_id
+        )
+        db.session.add(like)
+        comment.likes = (comment.likes or 0) + 1
+        message = 'Comment liked'
+        action = 'like'
+        
+        # Award points to liker
+        record_activity(current_user.id, 'like_comment', 1, f'Liked a comment')
+    
+    db.session.commit()
+    
+    return jsonify({
+        'success': True,
+        'message': message,
+        'action': action,
+        'likes': comment.likes
+    })
+
+@app.route('/api/reply/comment/<int:comment_id>', methods=['POST'])
+@login_required
+def reply_to_comment(comment_id):
+    """Reply to a comment"""
+    parent_comment = PostComment.query.get_or_404(comment_id)
+    data = request.get_json() or {}
+    content = (data.get('content') or '').strip()
+    
+    if not content:
+        return jsonify({
+            'success': False,
+            'message': 'Reply cannot be empty'
+        }), 400
+    
+    # Create a reply linked to the parent comment
+    reply = PostComment(
+        post_id=parent_comment.post_id,
+        user_id=current_user.id,
+        parent_comment_id=comment_id,  # Link to parent comment
+        content=content
+    )
+    db.session.add(reply)
+    
+    # Update post comments count
+    post = Post.query.get(reply.post_id)
+    post.comments = (post.comments or 0) + 1
+    
+    # Record activity and award points
+    record_activity(current_user.id, 'reply_comment', 1, f'Replied to comment')
+    check_badge_conditions(current_user)
+    
+    db.session.commit()
+    
+    return jsonify({
+        'success': True,
+        'message': 'Reply posted successfully!',
+        'reply_id': reply.id
+    })
+
+@app.route('/api/like/reply/<int:reply_id>', methods=['POST'])
+@login_required
+def like_reply(reply_id):
+    """Like or unlike a reply (replies are also comments, so we use the same logic)"""
+    reply = PostComment.query.get_or_404(reply_id)
+    
+    # Check if user already liked this reply
+    existing_like = CommentLike.query.filter_by(
+        user_id=current_user.id,
+        comment_id=reply_id
+    ).first()
+    
+    if existing_like:
+        # Unlike
+        db.session.delete(existing_like)
+        reply.likes = max(0, (reply.likes or 0) - 1)
+        message = 'Reply unliked'
+        action = 'unlike'
+    else:
+        # Like
+        like = CommentLike(
+            user_id=current_user.id,
+            comment_id=reply_id
+        )
+        db.session.add(like)
+        reply.likes = (reply.likes or 0) + 1
+        message = 'Reply liked'
+        action = 'like'
+        
+        # Award points to liker
+        record_activity(current_user.id, 'like_reply', 1, f'Liked a reply')
+    
+    db.session.commit()
+    
+    return jsonify({
+        'success': True,
+        'message': message,
+        'action': action,
+        'likes': reply.likes
     })
 
 @app.route('/post/<int:post_id>')

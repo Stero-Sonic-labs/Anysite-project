@@ -437,58 +437,52 @@
                         <!-- Add Comment -->
                         <div class="mb-6">
                             <textarea
+                                id="commentTextarea"
                                 placeholder="Add a comment..."
                                 class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                                 rows="3"
                             ></textarea>
                             <div class="mt-2 flex justify-end">
-                                <button class="px-4 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors">
+                                <button id="postCommentBtn" class="px-4 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors">
                                     Post Comment
                                 </button>
                             </div>
                         </div>
 
                         <!-- Comments List -->
-                        <div class="space-y-5">
-                            <div class="border-b border-gray-200 dark:border-gray-600 pb-4">
-                                <div class="flex items-start space-x-3">
-                                    <div class="text-xl">👨‍💻</div>
-                                    <div class="flex-1">
-                                        <div class="flex items-center space-x-2 mb-1">
-                                            <span class="font-medium text-gray-900 dark:text-white">Mike Chen</span>
-                                            <span class="text-xs text-gray-500 dark:text-gray-400">2 hours ago</span>
-                                        </div>
-                                        <p class="text-gray-700 dark:text-gray-300 text-sm mb-2">Great insights! I've been using a similar workflow and it's been really effective.</p>
-                                        <div class="flex items-center space-x-4">
-                                            <button class="like-comment text-xs text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400" data-comment-id="1">
-                                                <svg class="w-3 h-3 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+                        <div id="commentsList" class="space-y-5">
+                            <!-- Comments will be loaded dynamically here -->
+                        </div>
+                        
+                        <!-- Reply Modal -->
+                        <div id="replyModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+                            <div class="flex items-center justify-center min-h-screen p-4">
+                                <div class="bg-white dark:bg-gray-800 rounded-xl max-w-2xl w-full">
+                                    <div class="p-6">
+                                        <div class="flex items-center justify-between mb-4">
+                                            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Reply to Comment</h3>
+                                            <button id="closeReplyModal" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+                                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                                                 </svg>
-                                                Like
                                             </button>
-                                            <button class="text-xs text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400">Reply</button>
                                         </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="border-b border-gray-200 dark:border-gray-600 pb-4">
-                                <div class="flex items-start space-x-3">
-                                    <div class="text-xl">👩‍💼</div>
-                                    <div class="flex-1">
-                                        <div class="flex items-center space-x-2 mb-1">
-                                            <span class="font-medium text-gray-900 dark:text-white">Sarah Johnson</span>
-                                            <span class="text-xs text-gray-500 dark:text-gray-400">1 hour ago</span>
+                                        <div class="mb-4 p-3 bg-gray-50 dark:bg-gray-700 rounded-lg">
+                                            <p class="text-sm text-gray-600 dark:text-gray-300" id="replyToComment"></p>
                                         </div>
-                                        <p class="text-gray-700 dark:text-gray-300 text-sm mb-2">Thanks for sharing! Do you have any specific tips for beginners?</p>
-                                        <div class="flex items-center space-x-4">
-                                            <button class="like-comment text-xs text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400" data-comment-id="2">
-                                                <svg class="w-3 h-3 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
-                                                </svg>
-                                                Like
+                                        <textarea
+                                            id="replyTextarea"
+                                            placeholder="Write your reply..."
+                                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                            rows="4"
+                                        ></textarea>
+                                        <div class="mt-4 flex justify-end space-x-3">
+                                            <button id="cancelReply" class="px-4 py-2 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                                                Cancel
                                             </button>
-                                            <button class="text-xs text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400">Reply</button>
+                                            <button id="postReplyBtn" class="px-4 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors">
+                                                Post Reply
+                                            </button>
                                         </div>
                                     </div>
                                 </div>
@@ -757,28 +751,34 @@ document.addEventListener('DOMContentLoaded', function() {
               modal.querySelector('.post-content').textContent = 'Loading post content...';
               modal.classList.remove('hidden');
               
-                                // Fetch full post data from API
-                  fetch(`/api/post/${postId}`)
-                      .then(response => response.json())
-                      .then(postData => {
-                          // Update modal content with full data
-                          modal.querySelector('h2').textContent = postData.title;
-                          modal.querySelector('.post-content').textContent = postData.content;
-                          modal.querySelector('.post-author').textContent = postData.author.username;
-                          modal.querySelector('.post-date').textContent = postData.created_at;
-                          modal.querySelector('.post-upvotes').textContent = postData.upvotes;
-                          modal.querySelector('.post-comments').textContent = postData.comments;
-                          
-                          // Update tags
-                          const tagsContainer = modal.querySelector('.post-tags');
-                          tagsContainer.innerHTML = '';
-                          postData.tags.forEach(tag => {
-                              const tagElement = document.createElement('span');
-                              tagElement.className = 'px-3 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 text-xs font-medium rounded-full border border-blue-200 dark:border-blue-700';
-                              tagElement.textContent = tag;
-                              tagsContainer.appendChild(tagElement);
-                          });
-                      })
+                                                   // Set current post ID for comment functionality
+                   currentPostId = postId;
+                   
+                   // Fetch full post data from API
+                   fetch(`/api/post/${postId}`)
+                       .then(response => response.json())
+                       .then(postData => {
+                           // Update modal content with full data
+                           modal.querySelector('h2').textContent = postData.title;
+                           modal.querySelector('.post-content').textContent = postData.content;
+                           modal.querySelector('.post-author').textContent = postData.author.username;
+                           modal.querySelector('.post-date').textContent = postData.created_at;
+                           modal.querySelector('.post-upvotes').textContent = postData.upvotes;
+                           modal.querySelector('.post-comments').textContent = postData.comments;
+                           
+                           // Update tags
+                           const tagsContainer = modal.querySelector('.post-tags');
+                           tagsContainer.innerHTML = '';
+                           postData.tags.forEach(tag => {
+                               const tagElement = document.createElement('span');
+                               tagElement.className = 'px-3 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 text-xs font-medium rounded-full border border-blue-200 dark:border-blue-700';
+                               tagElement.textContent = tag;
+                               tagsContainer.appendChild(tagElement);
+                           });
+                           
+                           // Load comments for this post
+                           loadComments(postId);
+                       })
                   .catch(error => {
                       console.error('Error fetching post:', error);
                       modal.querySelector('h2').textContent = 'Error';
@@ -816,43 +816,341 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Comment like functionality
-    document.querySelectorAll('.like-comment').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const commentId = this.dataset.commentId;
-            const icon = this.querySelector('svg');
+    // Global variables for comment functionality
+    let currentPostId = null;
+    let currentCommentId = null;
+
+    // Comment posting functionality
+    const postCommentBtn = document.getElementById('postCommentBtn');
+    const commentTextarea = document.getElementById('commentTextarea');
+    
+    if (postCommentBtn && commentTextarea) {
+        postCommentBtn.addEventListener('click', function() {
+            const commentText = commentTextarea.value.trim();
+            if (!commentText) {
+                showNotification('Please enter a comment', 'warning');
+                return;
+            }
             
-            // Make API call to like/unlike comment
-            fetch(`/api/like/comment/${commentId}`, {
+            if (!currentPostId) {
+                showNotification('No post selected', 'error');
+                return;
+            }
+            
+            // Show loading state
+            const originalText = this.textContent;
+            this.textContent = 'Posting...';
+            this.disabled = true;
+            
+            // Make API call to post comment
+            fetch(`/api/comment/post/${currentPostId}`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                }
+                },
+                body: JSON.stringify({
+                    content: commentText
+                })
             })
             .then(response => response.json())
             .then(data => {
                 if (data.success) {
-                    // Update button state based on action
-                    if (data.action === 'like') {
-                        this.classList.add('liked', 'text-red-500');
-                        this.classList.remove('text-gray-500', 'dark:text-gray-400');
-                        icon.classList.add('fill-current');
-                    } else {
-                        this.classList.remove('liked', 'text-red-500');
-                        this.classList.add('text-gray-500', 'dark:text-gray-400');
-                        icon.classList.remove('fill-current');
-                    }
-                    
-                    showNotification(data.message, 'success');
+                    commentTextarea.value = '';
+                    loadComments(currentPostId);
+                    showNotification('Comment posted successfully!', 'success');
                 } else {
-                    showNotification('Error recording like', 'error');
+                    showNotification(data.message || 'Error posting comment', 'error');
                 }
             })
             .catch(error => {
-                showNotification('Error recording like', 'error');
+                showNotification('Error posting comment', 'error');
+            })
+            .finally(() => {
+                this.textContent = originalText;
+                this.disabled = false;
             });
         });
-    });
+    }
+
+    // Function to load comments for a post
+    function loadComments(postId) {
+        const commentsList = document.getElementById('commentsList');
+        if (!commentsList) return;
+        
+        // Show loading state
+        commentsList.innerHTML = '<div class="text-center py-4 text-gray-500 dark:text-gray-400">Loading comments...</div>';
+        
+        fetch(`/api/comments/post/${postId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && data.comments) {
+                    renderComments(data.comments);
+                } else {
+                    commentsList.innerHTML = '<div class="text-center py-4 text-gray-500 dark:text-gray-400">No comments yet. Be the first to comment!</div>';
+                }
+            })
+            .catch(error => {
+                console.error('Error loading comments:', error);
+                commentsList.innerHTML = '<div class="text-center py-4 text-red-500">Error loading comments</div>';
+            });
+    }
+
+    // Function to render comments
+    function renderComments(comments) {
+        const commentsList = document.getElementById('commentsList');
+        if (!commentsList) return;
+        
+        if (comments.length === 0) {
+            commentsList.innerHTML = '<div class="text-center py-4 text-gray-500 dark:text-gray-400">No comments yet. Be the first to comment!</div>';
+            return;
+        }
+        
+        commentsList.innerHTML = comments.map(comment => `
+            <div class="border-b border-gray-200 dark:border-gray-600 pb-4" data-comment-id="${comment.id}">
+                <div class="flex items-start space-x-3">
+                    <div class="text-xl">${comment.author.avatar || '👤'}</div>
+                    <div class="flex-1">
+                        <div class="flex items-center space-x-2 mb-1">
+                            <span class="font-medium text-gray-900 dark:text-white">${comment.author.username}</span>
+                            <span class="text-xs text-gray-500 dark:text-gray-400">${formatTimeAgo(comment.created_at)}</span>
+                        </div>
+                        <p class="text-gray-700 dark:text-gray-300 text-sm mb-2">${comment.content}</p>
+                        <div class="flex items-center space-x-4">
+                            <button class="like-comment text-xs text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors" data-comment-id="${comment.id}">
+                                <svg class="w-3 h-3 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+                                </svg>
+                                <span class="like-count">${comment.likes || 0}</span>
+                            </button>
+                            <button class="reply-to-comment text-xs text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" data-comment-id="${comment.id}">
+                                Reply
+                            </button>
+                        </div>
+                        
+                        <!-- Replies -->
+                        ${comment.replies && comment.replies.length > 0 ? `
+                            <div class="mt-3 ml-6 space-y-3">
+                                ${comment.replies.map(reply => `
+                                    <div class="border-l-2 border-gray-200 dark:border-gray-600 pl-3">
+                                        <div class="flex items-start space-x-2">
+                                            <div class="text-lg">${reply.author.avatar || '👤'}</div>
+                                            <div class="flex-1">
+                                                <div class="flex items-center space-x-2 mb-1">
+                                                    <span class="font-medium text-gray-900 dark:text-white text-sm">${reply.author.username}</span>
+                                                    <span class="text-xs text-gray-500 dark:text-gray-400">${formatTimeAgo(reply.created_at)}</span>
+                                                </div>
+                                                <p class="text-gray-700 dark:text-gray-300 text-sm mb-2">${reply.content}</p>
+                                                <button class="like-reply text-xs text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors" data-reply-id="${reply.id}">
+                                                    <svg class="w-3 h-3 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+                                                    </svg>
+                                                    <span class="like-count">${reply.likes || 0}</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            </div>
+        `).join('');
+        
+        // Attach event listeners to new comment elements
+        attachCommentEventListeners();
+    }
+
+    // Function to attach event listeners to comment elements
+    function attachCommentEventListeners() {
+        // Comment like functionality
+        document.querySelectorAll('.like-comment').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const commentId = this.dataset.commentId;
+                const icon = this.querySelector('svg');
+                const likeCount = this.querySelector('.like-count');
+                
+                // Make API call to like/unlike comment
+                fetch(`/api/like/comment/${commentId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // Update like count
+                        if (likeCount) likeCount.textContent = data.likes;
+                        
+                        // Update button state based on action
+                        if (data.action === 'like') {
+                            this.classList.add('liked', 'text-red-500');
+                            this.classList.remove('text-gray-500', 'dark:text-gray-400');
+                            icon.classList.add('fill-current');
+                        } else {
+                            this.classList.remove('liked', 'text-red-500');
+                            this.classList.add('text-gray-500', 'dark:text-gray-400');
+                            icon.classList.remove('fill-current');
+                        }
+                        
+                        showNotification(data.message, 'success');
+                    } else {
+                        showNotification('Error recording like', 'error');
+                    }
+                })
+                .catch(error => {
+                    showNotification('Error recording like', 'error');
+                });
+            });
+        });
+
+        // Reply to comment functionality
+        document.querySelectorAll('.reply-to-comment').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const commentId = this.dataset.commentId;
+                const commentElement = this.closest('[data-comment-id]');
+                const commentText = commentElement.querySelector('p').textContent;
+                
+                currentCommentId = commentId;
+                
+                // Show reply modal
+                const replyModal = document.getElementById('replyModal');
+                const replyToComment = document.getElementById('replyToComment');
+                const replyTextarea = document.getElementById('replyTextarea');
+                
+                replyToComment.textContent = commentText;
+                replyTextarea.value = '';
+                replyModal.classList.remove('hidden');
+            });
+        });
+
+        // Reply like functionality
+        document.querySelectorAll('.like-reply').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const replyId = this.dataset.replyId;
+                const icon = this.querySelector('svg');
+                const likeCount = this.querySelector('.like-count');
+                
+                // Make API call to like/unlike reply
+                fetch(`/api/like/reply/${replyId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // Update like count
+                        if (likeCount) likeCount.textContent = data.likes;
+                        
+                        // Update button state based on action
+                        if (data.action === 'like') {
+                            this.classList.add('liked', 'text-red-500');
+                            this.classList.remove('text-gray-500', 'dark:text-gray-400');
+                            icon.classList.add('fill-current');
+                        } else {
+                            this.classList.remove('liked', 'text-red-500');
+                            this.classList.add('text-gray-500', 'dark:text-gray-400');
+                            icon.classList.remove('fill-current');
+                        }
+                        
+                        showNotification(data.message, 'success');
+                    } else {
+                        showNotification('Error recording like', 'error');
+                    }
+                })
+                .catch(error => {
+                    showNotification('Error recording like', 'error');
+                });
+            });
+        });
+    }
+
+    // Reply modal functionality
+    const replyModal = document.getElementById('replyModal');
+    const closeReplyModal = document.getElementById('closeReplyModal');
+    const cancelReply = document.getElementById('cancelReply');
+    const postReplyBtn = document.getElementById('postReplyBtn');
+    const replyTextarea = document.getElementById('replyTextarea');
+
+    function closeReplyModalFunc() {
+        replyModal.classList.add('hidden');
+        currentCommentId = null;
+    }
+
+    if (closeReplyModal) closeReplyModal.addEventListener('click', closeReplyModalFunc);
+    if (cancelReply) cancelReply.addEventListener('click', closeReplyModalFunc);
+
+    if (replyModal) {
+        replyModal.addEventListener('click', function(e) {
+            if (e.target === replyModal) {
+                closeReplyModalFunc();
+            }
+        });
+    }
+
+    if (postReplyBtn && replyTextarea) {
+        postReplyBtn.addEventListener('click', function() {
+            const replyText = replyTextarea.value.trim();
+            if (!replyText) {
+                showNotification('Please enter a reply', 'warning');
+                return;
+            }
+            
+            if (!currentCommentId) {
+                showNotification('No comment selected', 'error');
+                return;
+            }
+            
+            // Show loading state
+            const originalText = this.textContent;
+            this.textContent = 'Posting...';
+            this.disabled = true;
+            
+            // Make API call to post reply
+            fetch(`/api/reply/comment/${currentCommentId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    content: replyText
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    closeReplyModalFunc();
+                    loadComments(currentPostId);
+                    showNotification('Reply posted successfully!', 'success');
+                } else {
+                    showNotification(data.message || 'Error posting reply', 'error');
+                }
+            })
+            .catch(error => {
+                showNotification('Error posting reply', 'error');
+            })
+            .finally(() => {
+                this.textContent = originalText;
+                this.disabled = false;
+            });
+        });
+    }
+
+    // Helper function to format time ago
+    function formatTimeAgo(dateString) {
+        const date = new Date(dateString);
+        const now = new Date();
+        const diffInSeconds = Math.floor((now - date) / 1000);
+        
+        if (diffInSeconds < 60) return 'just now';
+        if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)}m ago`;
+        if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)}h ago`;
+        if (diffInSeconds < 2592000) return `${Math.floor(diffInSeconds / 86400)}d ago`;
+        return date.toLocaleDateString();
+    }
 
          // Function to add new post to the page
      function addNewPostToPage(postId, title, content, tags) {
@@ -1056,6 +1354,9 @@ document.addEventListener('DOMContentLoaded', function() {
                    modal.querySelector('.post-content').textContent = 'Loading post content...';
                    modal.classList.remove('hidden');
                    
+                   // Set current post ID for comment functionality
+                   currentPostId = postId;
+                   
                    // Fetch full post data from API
                    fetch(`/api/post/${postId}`)
                        .then(response => response.json())
@@ -1077,6 +1378,9 @@ document.addEventListener('DOMContentLoaded', function() {
                                tagElement.textContent = tag;
                                tagsContainer.appendChild(tagElement);
                            });
+                           
+                           // Load comments for this post
+                           loadComments(postId);
                        })
                        .catch(error => {
                            console.error('Error fetching post:', error);
