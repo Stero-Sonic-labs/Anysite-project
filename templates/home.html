@@ -62,109 +62,6 @@
     </div>
 </section>
 
-<!-- AI-Powered Tool Recommendations -->
-<section id="features" class="py-16 bg-gray-50 dark:bg-gray-800/50">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="lg:grid lg:grid-cols-12 lg:gap-8">
-            <div class="sm:text-center md:max-w-2xl md:mx-auto lg:col-span-6 lg:text-left">
-                <h2 class="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">AI-Powered Tool Recommendations</h2>
-                <p class="mt-3 text-lg text-gray-500 dark:text-gray-400">Tell us what you need to accomplish, and our AI will recommend the perfect tools for your specific task.</p>
-                <div class="mt-8 sm:max-w-lg sm:mx-auto lg:mx-0">
-                    <div class="mt-6 space-y-6">
-                        <div class="flex items-center space-x-4">
-                            <div class="flex-shrink-0 bg-blue-500/10 dark:bg-blue-900/20 rounded-lg p-3">
-                                <i class="fas fa-magic text-blue-600 dark:text-blue-400 text-xl"></i>
-                            </div>
-                            <div>
-                                <h3 class="text-lg font-medium text-gray-900 dark:text-white">Smart Matching</h3>
-                                <p class="mt-1 text-gray-500 dark:text-gray-400">Understands your requirements and matches you with the most relevant tools.</p>
-                            </div>
-                        </div>
-                        <div class="flex items-center space-x-4">
-                            <div class="flex-shrink-0 bg-green-500/10 dark:bg-green-900/20 rounded-lg p-3">
-                                <i class="fas fa-layer-group text-green-600 dark:text-green-400 text-xl"></i>
-                            </div>
-                            <div>
-                                <h3 class="text-lg font-medium text-gray-900 dark:text-white">Multi-Factor Analysis</h3>
-                                <p class="mt-1 text-gray-500 dark:text-gray-400">Considers pricing, features, reviews, and your specific needs.</p>
-                            </div>
-                        </div>
-                        <div class="flex items-center space-x-4">
-                            <div class="flex-shrink-0 bg-purple-500/10 dark:bg-purple-900/20 rounded-lg p-3">
-                                <i class="fas fa-star text-purple-600 dark:text-purple-400 text-xl"></i>
-                            </div>
-                            <div>
-                                <h3 class="text-lg font-medium text-gray-900 dark:text-white">Personalized Results</h3>
-                                <p class="mt-1 text-gray-500 dark:text-gray-400">Gets smarter with each use as it learns your preferences.</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="mt-12 lg:mt-0 lg:col-span-6">
-                <div class="bg-white dark:bg-gray-800 sm:max-w-md sm:w-full sm:mx-auto lg:mx-0 rounded-xl shadow-xl overflow-hidden">
-                    <div class="px-6 py-8 sm:p-10">
-                        <div class="text-center">
-                            <h3 class="text-lg font-medium text-gray-900 dark:text-white">What do you need to accomplish?</h3>
-                            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Describe your task or goal in natural language</p>
-                        </div>
-                        <div class="mt-6">
-                            <form id="prompt-form" class="space-y-6">
-                                <div>
-                                    <label for="task-description" class="sr-only">Task description</label>
-                                    <textarea id="task-description" name="task-description" rows="4" class="block w-full rounded-md border-gray-300 dark:border-gray-700 shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:bg-gray-700 dark:text-white" placeholder="e.g. I need to create professional social media graphics quickly"></textarea>
-                                </div>
-                                <div>
-                                    <label for="budget" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Budget</label>
-                                    <select id="budget" name="budget" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 py-2 pl-3 pr-10 text-base focus:border-blue-500 focus:outline-none focus:ring-blue-500 dark:bg-gray-700 dark:text-white sm:text-sm">
-                                        <option>Any</option>
-                                        <option>Free</option>
-                                        <option>Under $10/month</option>
-                                        <option>$10-$50/month</option>
-                                        <option>Over $50/month</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <button type="submit" class="flex w-full justify-center rounded-md border border-transparent bg-gradient-to-r from-blue-500 to-purple-500 py-2 px-4 text-sm font-medium text-white shadow-sm hover:from-blue-600 hover:to-purple-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">Find Tools for Me</button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                    <div id="ai-results" class="hidden bg-gray-50 dark:bg-gray-700 px-6 py-8">
-                        <div class="flex items-center">
-                            <div class="flex-shrink-0 h-10 w-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
-                                <i class="fas fa-user-astronaut text-blue-600 dark:text-blue-400"></i>
-                            </div>
-                            <div class="ml-4">
-                                <h3 class="text-sm font-medium text-gray-900 dark:text-white">AI Assistant</h3>
-                                <p class="text-sm text-gray-500 dark:text-gray-400">Based on your requirements, I recommend:</p>
-                            </div>
-                        </div>
-                        <div class="mt-4 space-y-4">
-                            <div class="flex items-start">
-                                <div class="flex-shrink-0 h-10 w-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center"><i class="fas fa-paint-brush text-blue-600 dark:text-blue-400"></i></div>
-                                <div class="ml-3">
-                                    <h4 class="text-sm font-medium text-gray-900 dark:text-white">Canva</h4>
-                                    <p class="text-sm text-gray-500 dark:text-gray-400">Easy-to-use design tool with templates for social media graphics.</p>
-                                </div>
-                            </div>
-                            <div class="flex items-start">
-                                <div class="flex-shrink-0 h-10 w-10 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center"><i class="fas fa-robot text-green-600 dark:text-green-400"></i></div>
-                                <div class="ml-3">
-                                    <h4 class="text-sm font-medium text-gray-900 dark:text-white">Adobe Firefly</h4>
-                                    <p class="text-sm text-gray-500 dark:text-gray-400">AI-powered design tool that generates graphics from text prompts.</p>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="mt-6">
-                            <button type="button" class="w-full flex justify-center items-center px-4 py-2 border border-gray-300 dark:border-gray-600 shadow-sm text-sm font-medium rounded-md text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700">Compare these tools</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
- </section>
 
 <!-- Tool Directory -->
 <section id="tools" class="py-16 bg-white dark:bg-gray-900">
@@ -385,7 +282,13 @@
                 <p class="text-gray-600 dark:text-gray-300 text-sm mb-4 line-clamp-3">{{ prompt.content[:150] }}...</p>
                 <div class="flex items-center justify-between">
                     <span class="text-xs text-gray-500 dark:text-gray-400">for {{ prompt.tool }}</span>
-                    <button class="px-3 py-1 bg-purple-100 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 text-xs font-medium rounded-lg">Test Prompt</button>
+                    <button class="test-prompt-btn px-3 py-1 bg-purple-100 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 text-xs font-medium rounded-lg hover:bg-purple-200 dark:hover:bg-purple-900/40 transition-colors" 
+                            data-prompt-id="{{ prompt.id }}" 
+                            data-prompt-title="{{ prompt.title }}" 
+                            data-prompt-content="{{ prompt.content }}" 
+                            data-prompt-tool="{{ prompt.tool }}">
+                        Test Prompt
+                    </button>
                 </div>
             </div>
             {% endfor %}
@@ -441,17 +344,42 @@
     </div>
 </section>
 
-<!-- Newsletter -->
-<section class="py-16 bg-gradient-to-r from-blue-600 to-purple-600">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <h2 class="text-3xl font-bold text-white mb-4">5 AI Tools You Shouldn't Miss</h2>
-        <p class="text-xl text-blue-100 mb-8">Get weekly curated AI tool recommendations delivered to your inbox</p>
-        <div class="flex flex-col sm:flex-row gap-4 max-w-md mx-auto">
-            <input type="email" placeholder="Enter your email" class="flex-1 px-4 py-3 rounded-lg border-0 focus:outline-none focus:ring-2 focus:ring-white" />
-            <button class="px-6 py-3 bg-white text-blue-600 font-semibold rounded-lg hover:bg-gray-100">Subscribe</button>
+<!-- Prompt Test Modal -->
+<div id="promptTestModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-50">
+    <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-md bg-white dark:bg-gray-800">
+        <div class="mt-3">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-medium text-gray-900 dark:text-white" id="modalPromptTitle">Test Prompt</h3>
+                <button id="closeModal" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tool:</label>
+                <span id="modalPromptTool" class="inline-block px-3 py-1 rounded-full text-sm font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-200"></span>
+            </div>
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Prompt Content:</label>
+                <div id="modalPromptContent" class="p-4 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap"></div>
+            </div>
+            <div class="mb-4">
+                <label for="modalUserInput" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Your Input (Optional):</label>
+                <textarea id="modalUserInput" rows="3" class="block w-full rounded-md border-gray-300 dark:border-gray-600 shadow-sm focus:border-purple-500 focus:ring-purple-500 dark:bg-gray-700 dark:text-white" placeholder="Add any specific details or context for your prompt..."></textarea>
+            </div>
+            <div class="flex justify-end space-x-3">
+                <button id="copyPromptBtn" class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
+                    Copy Prompt
+                </button>
+                <button id="testPromptBtn" class="px-4 py-2 bg-purple-600 text-white rounded-md text-sm font-medium hover:bg-purple-700">
+                    Test This Prompt
+                </button>
+            </div>
         </div>
     </div>
-</section>
+</div>
+
 {% endblock %}
 
 {% block scripts %}
@@ -614,6 +542,323 @@ if (carousel && prevBtn && nextBtn) {
                 goToCategories();
             }
         });
+    }
+})();
+</script>
+<script>
+// Prompt Test Modal Functionality
+(function() {
+    const modal = document.getElementById('promptTestModal');
+    const closeModal = document.getElementById('closeModal');
+    const copyPromptBtn = document.getElementById('copyPromptBtn');
+    const testPromptBtn = document.getElementById('testPromptBtn');
+    const modalTitle = document.getElementById('modalPromptTitle');
+    const modalTool = document.getElementById('modalPromptTool');
+    const modalContent = document.getElementById('modalPromptContent');
+    const modalUserInput = document.getElementById('modalUserInput');
+    
+    let currentPrompt = null;
+    
+    // Handle Test Prompt button clicks
+    document.addEventListener('click', function(e) {
+        if (e.target.classList.contains('test-prompt-btn')) {
+            e.preventDefault();
+            
+            // Get prompt data from button attributes
+            currentPrompt = {
+                id: e.target.dataset.promptId,
+                title: e.target.dataset.promptTitle,
+                content: e.target.dataset.promptContent,
+                tool: e.target.dataset.promptTool
+            };
+            
+            // Populate modal with prompt data
+            modalTitle.textContent = currentPrompt.title;
+            modalTool.textContent = currentPrompt.tool;
+            modalContent.textContent = currentPrompt.content;
+            modalUserInput.value = '';
+            
+            // Show modal
+            modal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+    });
+    
+    // Close modal functionality
+    function closeModalFunc() {
+        modal.classList.add('hidden');
+        document.body.style.overflow = 'auto';
+        currentPrompt = null;
+    }
+    
+    closeModal.addEventListener('click', closeModalFunc);
+    
+    // Close modal when clicking outside
+    modal.addEventListener('click', function(e) {
+        if (e.target === modal) {
+            closeModalFunc();
+        }
+    });
+    
+    // Close modal with Escape key
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+            closeModalFunc();
+        }
+    });
+    
+    // Copy prompt functionality
+    copyPromptBtn.addEventListener('click', function() {
+        if (currentPrompt) {
+            const textToCopy = currentPrompt.content;
+            navigator.clipboard.writeText(textToCopy).then(function() {
+                // Show success feedback
+                const originalText = copyPromptBtn.textContent;
+                copyPromptBtn.textContent = 'Copied!';
+                copyPromptBtn.classList.add('bg-green-100', 'text-green-800', 'dark:bg-green-900/30', 'dark:text-green-200');
+                copyPromptBtn.classList.remove('bg-white', 'text-gray-700', 'dark:bg-gray-700', 'dark:text-gray-300');
+                
+                setTimeout(function() {
+                    copyPromptBtn.textContent = originalText;
+                    copyPromptBtn.classList.remove('bg-green-100', 'text-green-800', 'dark:bg-green-900/30', 'dark:text-green-200');
+                    copyPromptBtn.classList.add('bg-white', 'text-gray-700', 'dark:bg-gray-700', 'dark:text-gray-300');
+                }, 2000);
+            }).catch(function(err) {
+                console.error('Failed to copy text: ', err);
+                alert('Failed to copy prompt. Please try again.');
+            });
+        }
+    });
+    
+    // Test prompt functionality
+    testPromptBtn.addEventListener('click', function() {
+        if (currentPrompt) {
+            // Get user input if provided
+            const userInput = modalUserInput.value.trim();
+            
+            // Create the full prompt with user input if provided
+            let fullPrompt = currentPrompt.content;
+            if (userInput) {
+                fullPrompt += '\n\nAdditional context: ' + userInput;
+            }
+            
+            // Copy the enhanced prompt to clipboard first
+            navigator.clipboard.writeText(fullPrompt).then(function() {
+                // Show success feedback
+                const originalText = testPromptBtn.textContent;
+                testPromptBtn.textContent = 'Redirecting...';
+                testPromptBtn.classList.add('bg-green-600', 'hover:bg-green-700');
+                testPromptBtn.classList.remove('bg-purple-600', 'hover:bg-purple-700');
+                
+                // Get tool URL based on tool name
+                const toolUrl = getToolUrl(currentPrompt.tool);
+                
+                // Redirect to tool after a short delay
+                setTimeout(function() {
+                    if (toolUrl) {
+                        window.open(toolUrl, '_blank');
+                    } else {
+                        alert('Tool link not available for ' + currentPrompt.tool);
+                    }
+                    closeModalFunc();
+                }, 1000);
+                
+            }).catch(function(err) {
+                console.error('Failed to copy text: ', err);
+                alert('Failed to copy prompt. Please try again.');
+            });
+        }
+    });
+    
+    // Function to get tool URL based on tool name
+    function getToolUrl(toolName) {
+        const toolUrls = {
+            'Midjourney': 'https://www.midjourney.com/',
+            'ChatGPT': 'https://chat.openai.com/',
+            'Claude': 'https://claude.ai/',
+            'DALL-E': 'https://openai.com/dall-e-2/',
+            'Stable Diffusion': 'https://stablediffusionweb.com/',
+            'Canva': 'https://www.canva.com/',
+            'Figma': 'https://www.figma.com/',
+            'Adobe Firefly': 'https://firefly.adobe.com/',
+            'Runway': 'https://runwayml.com/',
+            'Jasper': 'https://www.jasper.ai/',
+            'Copy.ai': 'https://www.copy.ai/',
+            'Grammarly': 'https://www.grammarly.com/',
+            'Notion': 'https://www.notion.so/',
+            'GitHub Copilot': 'https://github.com/features/copilot',
+            'Replit': 'https://replit.com/',
+            'CodePen': 'https://codepen.io/',
+            'Stack Overflow': 'https://stackoverflow.com/',
+            'Hugging Face': 'https://huggingface.co/',
+            'Google Bard': 'https://bard.google.com/',
+            'Perplexity': 'https://www.perplexity.ai/',
+            'Character.AI': 'https://character.ai/',
+            'ElevenLabs': 'https://elevenlabs.io/',
+            'Murf': 'https://murf.ai/',
+            'Loom': 'https://www.loom.com/',
+            'Otter.ai': 'https://otter.ai/',
+            'Rev': 'https://www.rev.com/',
+            'Zapier': 'https://zapier.com/',
+            'Make': 'https://www.make.com/',
+            'IFTTT': 'https://ifttt.com/',
+            'Airtable': 'https://airtable.com/',
+            'Monday.com': 'https://monday.com/',
+            'Trello': 'https://trello.com/',
+            'Asana': 'https://asana.com/',
+            'Slack': 'https://slack.com/',
+            'Discord': 'https://discord.com/',
+            'Zoom': 'https://zoom.us/',
+            'Calendly': 'https://calendly.com/',
+            'Typeform': 'https://www.typeform.com/',
+            'SurveyMonkey': 'https://www.surveymonkey.com/',
+            'Mailchimp': 'https://mailchimp.com/',
+            'ConvertKit': 'https://convertkit.com/',
+            'HubSpot': 'https://www.hubspot.com/',
+            'Salesforce': 'https://www.salesforce.com/',
+            'Pipedrive': 'https://www.pipedrive.com/',
+            'Intercom': 'https://www.intercom.com/',
+            'Zendesk': 'https://www.zendesk.com/',
+            'Freshdesk': 'https://freshdesk.com/',
+            'Help Scout': 'https://www.helpscout.com/',
+            'Crisp': 'https://crisp.chat/',
+            'Tidio': 'https://www.tidio.com/',
+            'LiveChat': 'https://www.livechat.com/',
+            'Drift': 'https://www.drift.com/',
+            'Hotjar': 'https://www.hotjar.com/',
+            'FullStory': 'https://www.fullstory.com/',
+            'Mixpanel': 'https://mixpanel.com/',
+            'Amplitude': 'https://amplitude.com/',
+            'Google Analytics': 'https://analytics.google.com/',
+            'SEMrush': 'https://www.semrush.com/',
+            'Ahrefs': 'https://ahrefs.com/',
+            'Moz': 'https://moz.com/',
+            'Screaming Frog': 'https://www.screamingfrog.co.uk/',
+            'GTmetrix': 'https://gtmetrix.com/',
+            'PageSpeed Insights': 'https://pagespeed.web.dev/',
+            'Lighthouse': 'https://developers.google.com/web/tools/lighthouse',
+            'WebPageTest': 'https://www.webpagetest.org/',
+            'Pingdom': 'https://www.pingdom.com/',
+            'UptimeRobot': 'https://uptimerobot.com/',
+            'StatusCake': 'https://www.statuscake.com/',
+            'Pingdom': 'https://www.pingdom.com/',
+            'New Relic': 'https://newrelic.com/',
+            'DataDog': 'https://www.datadoghq.com/',
+            'Sentry': 'https://sentry.io/',
+            'LogRocket': 'https://logrocket.com/',
+            'Bugsnag': 'https://www.bugsnag.com/',
+            'Rollbar': 'https://rollbar.com/',
+            'Honeybadger': 'https://www.honeybadger.io/',
+            'Airbrake': 'https://airbrake.io/',
+            'Raygun': 'https://raygun.com/',
+            'AppSignal': 'https://www.appsignal.com/',
+            'Scout APM': 'https://scoutapm.com/',
+            'Skylight': 'https://www.skylight.io/',
+            'New Relic': 'https://newrelic.com/',
+            'DataDog': 'https://www.datadoghq.com/',
+            'Splunk': 'https://www.splunk.com/',
+            'Elastic': 'https://www.elastic.co/',
+            'Grafana': 'https://grafana.com/',
+            'Prometheus': 'https://prometheus.io/',
+            'InfluxDB': 'https://www.influxdata.com/',
+            'TimescaleDB': 'https://www.timescale.com/',
+            'MongoDB': 'https://www.mongodb.com/',
+            'PostgreSQL': 'https://www.postgresql.org/',
+            'MySQL': 'https://www.mysql.com/',
+            'Redis': 'https://redis.io/',
+            'Memcached': 'https://memcached.org/',
+            'Apache Kafka': 'https://kafka.apache.org/',
+            'RabbitMQ': 'https://www.rabbitmq.com/',
+            'Amazon SQS': 'https://aws.amazon.com/sqs/',
+            'Google Cloud Pub/Sub': 'https://cloud.google.com/pubsub',
+            'Azure Service Bus': 'https://azure.microsoft.com/en-us/services/service-bus/',
+            'AWS Lambda': 'https://aws.amazon.com/lambda/',
+            'Google Cloud Functions': 'https://cloud.google.com/functions',
+            'Azure Functions': 'https://azure.microsoft.com/en-us/services/functions/',
+            'Vercel': 'https://vercel.com/',
+            'Netlify': 'https://www.netlify.com/',
+            'Heroku': 'https://www.heroku.com/',
+            'DigitalOcean': 'https://www.digitalocean.com/',
+            'Linode': 'https://www.linode.com/',
+            'Vultr': 'https://www.vultr.com/',
+            'AWS': 'https://aws.amazon.com/',
+            'Google Cloud': 'https://cloud.google.com/',
+            'Microsoft Azure': 'https://azure.microsoft.com/',
+            'Cloudflare': 'https://www.cloudflare.com/',
+            'Fastly': 'https://www.fastly.com/',
+            'KeyCDN': 'https://www.keycdn.com/',
+            'MaxCDN': 'https://www.maxcdn.com/',
+            'BunnyCDN': 'https://bunny.net/',
+            'StackPath': 'https://www.stackpath.com/',
+            'Incapsula': 'https://www.incapsula.com/',
+            'Sucuri': 'https://sucuri.net/',
+            'Wordfence': 'https://www.wordfence.com/',
+            'iThemes Security': 'https://ithemes.com/security/',
+            'Sucuri': 'https://sucuri.net/',
+            'Cloudflare': 'https://www.cloudflare.com/',
+            'Incapsula': 'https://www.incapsula.com/',
+            'StackPath': 'https://www.stackpath.com/',
+            'KeyCDN': 'https://www.keycdn.com/',
+            'MaxCDN': 'https://www.maxcdn.com/',
+            'BunnyCDN': 'https://bunny.net/',
+            'Fastly': 'https://www.fastly.com/',
+            'Cloudflare': 'https://www.cloudflare.com/',
+            'AWS CloudFront': 'https://aws.amazon.com/cloudfront/',
+            'Google Cloud CDN': 'https://cloud.google.com/cdn',
+            'Azure CDN': 'https://azure.microsoft.com/en-us/services/cdn/',
+            'Akamai': 'https://www.akamai.com/',
+            'Limelight': 'https://www.limelight.com/',
+            'EdgeCast': 'https://www.edgecast.com/',
+            'Level 3': 'https://www.level3.com/',
+            'Cogent': 'https://www.cogentco.com/',
+            'Hurricane Electric': 'https://www.he.net/',
+            'Telia': 'https://www.telia.com/',
+            'Deutsche Telekom': 'https://www.telekom.com/',
+            'Orange': 'https://www.orange.com/',
+            'Vodafone': 'https://www.vodafone.com/',
+            'BT': 'https://www.bt.com/',
+            'Virgin Media': 'https://www.virginmedia.com/',
+            'Sky': 'https://www.sky.com/',
+            'TalkTalk': 'https://www.talktalk.co.uk/',
+            'Plusnet': 'https://www.plus.net/',
+            'EE': 'https://ee.co.uk/',
+            'Three': 'https://www.three.co.uk/',
+            'O2': 'https://www.o2.co.uk/',
+            'Giffgaff': 'https://www.giffgaff.com/',
+            'Tesco Mobile': 'https://www.tescomobile.com/',
+            'ASDA Mobile': 'https://mobile.asda.com/',
+            'Sainsbury\'s Mobile': 'https://www.sainsburysmobile.co.uk/',
+            'Morrisons Mobile': 'https://www.morrisonsmobile.co.uk/',
+            'Waitrose Mobile': 'https://www.waitrosemobile.co.uk/',
+            'Marks & Spencer Mobile': 'https://www.marksandspencer.com/mobile',
+            'John Lewis Mobile': 'https://www.johnlewis.com/mobile',
+            'Currys Mobile': 'https://www.currys.co.uk/mobile',
+            'Carphone Warehouse': 'https://www.carphonewarehouse.com/',
+            'Phones 4u': 'https://www.phones4u.co.uk/',
+            'EE': 'https://ee.co.uk/',
+            'Vodafone': 'https://www.vodafone.co.uk/',
+            'O2': 'https://www.o2.co.uk/',
+            'Three': 'https://www.three.co.uk/',
+            'BT Mobile': 'https://www.bt.com/mobile',
+            'Virgin Mobile': 'https://www.virginmobile.co.uk/',
+            'Sky Mobile': 'https://www.sky.com/mobile',
+            'TalkTalk Mobile': 'https://www.talktalk.co.uk/mobile',
+            'Plusnet Mobile': 'https://www.plus.net/mobile',
+            'Giffgaff': 'https://www.giffgaff.com/',
+            'Tesco Mobile': 'https://www.tescomobile.com/',
+            'ASDA Mobile': 'https://mobile.asda.com/',
+            'Sainsbury\'s Mobile': 'https://www.sainsburysmobile.co.uk/',
+            'Morrisons Mobile': 'https://www.morrisonsmobile.co.uk/',
+            'Waitrose Mobile': 'https://www.waitrosemobile.co.uk/',
+            'Marks & Spencer Mobile': 'https://www.marksandspencer.com/mobile',
+            'John Lewis Mobile': 'https://www.johnlewis.com/mobile',
+            'Currys Mobile': 'https://www.currys.co.uk/mobile',
+            'Carphone Warehouse': 'https://www.carphonewarehouse.com/',
+            'Phones 4u': 'https://www.phones4u.co.uk/'
+        };
+        
+        // Return the URL for the tool, or null if not found
+        return toolUrls[toolName] || null;
     }
 })();
 </script>
