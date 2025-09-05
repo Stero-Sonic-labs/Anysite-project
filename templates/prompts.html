@@ -163,7 +163,10 @@
                  <div class="mb-4">
                      <p class="text-gray-600 dark:text-gray-300 text-sm prompt-content-preview">{{ prompt.content[:200] }}...</p>
                      <p class="text-gray-600 dark:text-gray-300 text-sm prompt-content-full hidden">{{ prompt.content }}</p>
-                     <button class="text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300 text-xs font-medium read-more-btn mt-1">
+                     <button class="text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300 text-xs font-medium read-more-btn mt-1" 
+                             data-prompt-title="{{ prompt.title }}" 
+                             data-prompt-content="{{ prompt.content }}" 
+                             data-prompt-tool="{{ prompt.tool }}">
                          Read More
                      </button>
                  </div>
@@ -401,6 +404,77 @@
         </div>
     </div>
 </div>
+
+<!-- Prompt Detail Modal -->
+<div id="promptDetailModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="bg-white dark:bg-gray-800 rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 id="promptDetailTitle" class="text-2xl font-bold text-gray-900 dark:text-white">Prompt Details</h2>
+                    <button id="closePromptDetailModal" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="space-y-6">
+                    <!-- Tool Selection -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tool</label>
+                        <select id="promptDetailTool" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                            <option value="ChatGPT">ChatGPT</option>
+                            <option value="Claude">Claude</option>
+                            <option value="Midjourney">Midjourney</option>
+                            <option value="DALL-E">DALL-E</option>
+                            <option value="Stable Diffusion">Stable Diffusion</option>
+                            <option value="Bard">Bard</option>
+                            <option value="Bing Chat">Bing Chat</option>
+                            <option value="Perplexity">Perplexity</option>
+                            <option value="You.com">You.com</option>
+                        </select>
+                    </div>
+
+                    <!-- Prompt Content -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Prompt Content</label>
+                        <div class="bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
+                            <p id="promptDetailContent" class="text-gray-700 dark:text-gray-300 whitespace-pre-wrap"></p>
+                        </div>
+                    </div>
+
+                    <!-- Optional Input -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Your Input (Optional)</label>
+                        <textarea
+                            id="promptDetailInput"
+                            rows="3"
+                            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                            placeholder="Add any specific details or context for your prompt..."
+                        ></textarea>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="flex space-x-3 pt-4 border-t border-gray-200 dark:border-gray-600">
+                        <button id="copyPromptDetail" class="flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors flex items-center justify-center space-x-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                            </svg>
+                            <span>Copy Prompt</span>
+                        </button>
+                        <button id="testPromptDetail" class="flex-1 px-4 py-2 bg-purple-600 text-white font-medium rounded-lg hover:bg-purple-700 transition-colors flex items-center justify-center space-x-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h1m4 0h1m-6 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            <span>Test This Prompt</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -444,17 +518,49 @@ document.addEventListener('DOMContentLoaded', function() {
         const formData = new FormData(uploadForm);
         const data = Object.fromEntries(formData);
         
-        // Simulate upload
+        // Parse tags
+        const tags = data.tags ? data.tags.split(',').map(tag => tag.trim()).filter(tag => tag) : [];
+        
         const submitBtn = uploadForm.querySelector('button[type="submit"]');
         submitBtn.textContent = 'Uploading...';
         submitBtn.disabled = true;
         
-        setTimeout(() => {
-            closeUploadModal();
-            showNotification('Prompt uploaded successfully! +10 points earned!', 'success');
+        // Make API call to upload prompt
+        fetch('/api/upload/prompt', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                title: data.title,
+                content: data.content,
+                category: data.category,
+                tool: data.tool,
+                tags: tags
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                closeUploadModal();
+                showNotification(data.message, 'success');
+                
+                // Reload the page to show the new prompt
+                setTimeout(() => {
+                    window.location.reload();
+                }, 1000);
+            } else {
+                showNotification(data.message || 'Error uploading prompt', 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Upload error:', error);
+            showNotification('Error uploading prompt. Please try again.', 'error');
+        })
+        .finally(() => {
             submitBtn.textContent = 'Upload Prompt';
             submitBtn.disabled = false;
-        }, 2000);
+        });
     });
 
     // View toggle
@@ -642,22 +748,21 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Read More functionality
+    // Read More functionality - Open modal
     document.querySelectorAll('.read-more-btn').forEach(btn => {
         btn.addEventListener('click', function() {
-            const promptCard = this.closest('.prompt-card');
-            const preview = promptCard.querySelector('.prompt-content-preview');
-            const full = promptCard.querySelector('.prompt-content-full');
+            const title = this.dataset.promptTitle;
+            const content = this.dataset.promptContent;
+            const tool = this.dataset.promptTool;
             
-            if (full.classList.contains('hidden')) {
-                preview.classList.add('hidden');
-                full.classList.remove('hidden');
-                this.textContent = 'Read Less';
-            } else {
-                full.classList.add('hidden');
-                preview.classList.remove('hidden');
-                this.textContent = 'Read More';
-            }
+            // Set modal content
+            document.getElementById('promptDetailTitle').textContent = title;
+            document.getElementById('promptDetailContent').textContent = content;
+            document.getElementById('promptDetailTool').value = tool;
+            document.getElementById('promptDetailInput').value = '';
+            
+            // Show modal
+            document.getElementById('promptDetailModal').classList.remove('hidden');
         });
     });
 
@@ -1102,6 +1207,258 @@ document.addEventListener('DOMContentLoaded', function() {
             }, 2000);
         });
     }
+
+    // Prompt Detail Modal functionality
+    const promptDetailModal = document.getElementById('promptDetailModal');
+    const closePromptDetailModal = document.getElementById('closePromptDetailModal');
+    const copyPromptDetail = document.getElementById('copyPromptDetail');
+    const testPromptDetail = document.getElementById('testPromptDetail');
+
+    // Close modal functionality
+    closePromptDetailModal.addEventListener('click', function() {
+        promptDetailModal.classList.add('hidden');
+    });
+
+    promptDetailModal.addEventListener('click', function(e) {
+        if (e.target === promptDetailModal) {
+            promptDetailModal.classList.add('hidden');
+        }
+    });
+
+    // Copy prompt functionality
+    copyPromptDetail.addEventListener('click', function() {
+        const content = document.getElementById('promptDetailContent').textContent;
+        const input = document.getElementById('promptDetailInput').value;
+        
+        let textToCopy = content;
+        if (input.trim()) {
+            textToCopy = content + '\n\nAdditional context: ' + input;
+        }
+        
+        navigator.clipboard.writeText(textToCopy).then(() => {
+            showNotification('Prompt copied to clipboard!', 'success');
+        }).catch(() => {
+            showNotification('Failed to copy prompt. Please try again.', 'error');
+        });
+    });
+
+    // Test prompt functionality
+    testPromptDetail.addEventListener('click', function() {
+        const content = document.getElementById('promptDetailContent').textContent;
+        const input = document.getElementById('promptDetailInput').value;
+        const tool = document.getElementById('promptDetailTool').value;
+        
+        let fullPrompt = content;
+        if (input.trim()) {
+            fullPrompt = content + '\n\nAdditional context: ' + input;
+        }
+        
+        // Define tool URLs and configurations
+        const toolConfigs = {
+            'ChatGPT': {
+                url: 'https://chat.openai.com/',
+                name: 'ChatGPT',
+                instructions: 'Click in the message box and press Ctrl+V to paste',
+                supportsUrlParams: false
+            },
+            'Claude': {
+                url: 'https://claude.ai/',
+                name: 'Claude',
+                instructions: 'Click in the message box and press Ctrl+V to paste',
+                supportsUrlParams: false
+            },
+            'Midjourney': {
+                url: 'https://www.midjourney.com/app/',
+                name: 'Midjourney',
+                instructions: 'Click in the prompt box and press Ctrl+V to paste',
+                supportsUrlParams: false
+            },
+            'DALL-E': {
+                url: 'https://labs.openai.com/',
+                name: 'DALL-E',
+                instructions: 'Click in the prompt box and press Ctrl+V to paste',
+                supportsUrlParams: false
+            },
+            'Stable Diffusion': {
+                url: 'https://stability.ai/',
+                name: 'Stable Diffusion',
+                instructions: 'Click in the prompt box and press Ctrl+V to paste',
+                supportsUrlParams: false
+            },
+            'Bard': {
+                url: 'https://bard.google.com/',
+                name: 'Google Bard',
+                instructions: 'Click in the message box and press Ctrl+V to paste',
+                supportsUrlParams: false
+            },
+            'Bing Chat': {
+                url: 'https://www.bing.com/chat',
+                name: 'Bing Chat',
+                instructions: 'Click in the message box and press Ctrl+V to paste',
+                supportsUrlParams: false
+            },
+            'Perplexity': {
+                url: `https://www.perplexity.ai/?q=${encodeURIComponent(fullPrompt)}`,
+                name: 'Perplexity AI',
+                instructions: 'Your prompt has been added to the URL! Just press Enter to search.',
+                supportsUrlParams: true
+            },
+            'You.com': {
+                url: `https://you.com/search?q=${encodeURIComponent(fullPrompt)}`,
+                name: 'You.com',
+                instructions: 'Your prompt has been added to the URL! Just press Enter to search.',
+                supportsUrlParams: true
+            }
+        };
+        
+        const config = toolConfigs[tool] || {
+            url: 'https://chat.openai.com/',
+            name: 'AI Tool',
+            instructions: 'Click in the input box and press Ctrl+V to paste',
+            supportsUrlParams: false
+        };
+        
+        // Copy prompt to clipboard first
+        navigator.clipboard.writeText(fullPrompt).then(() => {
+            showNotification(`✅ Prompt copied to clipboard! Opening ${config.name}...`, 'success');
+            
+            // Create instruction modal
+            const instructionModal = document.createElement('div');
+            instructionModal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0, 0, 0, 0.7);
+                z-index: 10000;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            `;
+            
+            instructionModal.innerHTML = `
+                <div style="
+                    background: white;
+                    border-radius: 12px;
+                    padding: 24px;
+                    max-width: 400px;
+                    margin: 20px;
+                    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+                    text-align: center;
+                ">
+                    <div style="
+                        width: 60px;
+                        height: 60px;
+                        background: #10B981;
+                        border-radius: 50%;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        margin: 0 auto 16px;
+                        font-size: 24px;
+                    ">
+                        ✅
+                    </div>
+                    <h3 style="
+                        margin: 0 0 12px 0;
+                        color: #1F2937;
+                        font-size: 18px;
+                        font-weight: 600;
+                    ">
+                        Prompt Ready!
+                    </h3>
+                    <p style="
+                        margin: 0 0 16px 0;
+                        color: #6B7280;
+                        font-size: 14px;
+                        line-height: 1.5;
+                    ">
+                        Your prompt has been copied to clipboard and ${config.name} will open in a new tab.
+                    </p>
+                    <div style="
+                        background: #F3F4F6;
+                        border-radius: 8px;
+                        padding: 12px;
+                        margin: 16px 0;
+                        border-left: 4px solid #10B981;
+                    ">
+                        <p style="
+                            margin: 0;
+                            color: #374151;
+                            font-size: 13px;
+                            font-weight: 500;
+                        ">
+                            <strong>Next steps:</strong><br>
+                            ${config.supportsUrlParams ? 
+                                `1. ${config.name} will open with your prompt pre-filled<br>
+                                 2. Just press Enter to submit!` :
+                                `1. ${config.name} will open in a new tab<br>
+                                 2. Click in the input/message box<br>
+                                 3. Press <kbd style="background: #E5E7EB; padding: 2px 6px; border-radius: 4px; font-size: 12px;">Ctrl+V</kbd> to paste`
+                            }
+                        </p>
+                    </div>
+                    <div style="display: flex; gap: 8px; justify-content: center;">
+                        <button onclick="this.closest('.instruction-modal').remove()" style="
+                            background: #6B7280;
+                            color: white;
+                            border: none;
+                            padding: 10px 16px;
+                            border-radius: 6px;
+                            cursor: pointer;
+                            font-size: 14px;
+                            font-weight: 500;
+                        ">
+                            Got it!
+                        </button>
+                    </div>
+                </div>
+            `;
+            instructionModal.className = 'instruction-modal';
+            document.body.appendChild(instructionModal);
+            
+            // Auto-close the modal after 8 seconds
+            setTimeout(() => {
+                if (instructionModal.parentNode) {
+                    instructionModal.remove();
+                }
+            }, 8000);
+            
+            // Open the tool in a new tab after a short delay
+            setTimeout(() => {
+                const newTab = window.open(config.url, '_blank');
+                
+                if (newTab) {
+                    // For tools that don't support URL params, try to add helpful overlay
+                    if (!config.supportsUrlParams) {
+                        setTimeout(() => {
+                            try {
+                                newTab.postMessage({
+                                    type: 'PROMPT_READY',
+                                    prompt: fullPrompt,
+                                    tool: config.name
+                                }, '*');
+                            } catch (e) {
+                                // CORS error expected - this is normal
+                            }
+                        }, 2000);
+                    }
+                } else {
+                    showNotification('❌ Popup blocked! Please allow popups and try again.', 'error');
+                }
+            }, 1000);
+            
+        }).catch(() => {
+            // Fallback if clipboard API fails
+            showNotification('❌ Failed to copy prompt. Please copy it manually.', 'error');
+            const newTab = window.open(config.url, '_blank');
+            if (newTab) {
+                showNotification(`📋 Prompt content: ${fullPrompt.substring(0, 100)}...`, 'info');
+            }
+        });
+    });
 });
 </script>
 {% endblock %}

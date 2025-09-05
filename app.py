@@ -897,7 +897,7 @@ def prompts():
             elif difficulty_filter == 'Advanced':
                 prompts = prompts.filter(db.func.length(Prompt.content) > 500)
         if author_filter != 'All':
-            prompts = prompts.join(User).filter(User.username == author_filter)
+            prompts = prompts.join(User, Prompt.author_id == User.id).filter(User.username == author_filter)
         
         if sort_by == 'popular':
             prompts = prompts.order_by((Prompt.upvotes - Prompt.downvotes).desc())
@@ -919,7 +919,7 @@ def prompts():
         categories = db.session.query(Prompt.category).distinct().all()
         categories = [cat[0] for cat in categories if cat[0]]
         
-        authors = db.session.query(User.username).join(Prompt).distinct().all()
+        authors = db.session.query(User.username).join(Prompt, User.id == Prompt.author_id).distinct().all()
         authors = [author[0] for author in authors if author[0]]
         
         return render_template('prompts.html', prompts=prompts, search=search, 
@@ -927,6 +927,9 @@ def prompts():
                              selected_difficulty=difficulty_filter, selected_author=author_filter,
                              sort_by=sort_by, tools=tools, categories=categories, authors=authors)
     except Exception as e:
+        print(f"Error in prompts route: {e}")
+        import traceback
+        traceback.print_exc()
         return render_template('prompts.html', prompts=[], search='', 
                              selected_tool='All', selected_category='All', 
                              selected_difficulty='All', selected_author='All',
