@@ -10,275 +10,16 @@ from typing import List, Tuple
 import time
 from pathlib import Path
 
-# RAG globals
-rag_enabled = False
-rag_model = None
-rag_use_openai = False
-rag_use_embeddings = True  # can be toggled off to use TF-IDF only
-rag_indexes = {
-    'tools': None,
-    'prompts': None,
-    'posts': None
-}
-rag_payloads = {
-    'tools': [],
-    'prompts': [],
-    'posts': []
-}
-rag_index_paths = {
-    'tools': None,
-    'prompts': None,
-    'posts': None
-}
-rag_payload_paths = {
-    'tools': None,
-    'prompts': None,
-    'posts': None
-}
 
-# Simple query cache with TTL
-rag_query_cache = {}
-rag_query_cache_ttl_seconds = 300
 
-def _rag_cache_key(index_key: str, query: str) -> str:
-    return f"{index_key}:::{query.strip().lower()}"
 
-def _rag_cache_get(index_key: str, query: str):
-    key = _rag_cache_key(index_key, query)
-    entry = rag_query_cache.get(key)
-    now = time.time()
-    if entry and entry.get('expires_at', 0) > now:
-        return entry.get('results')
-    if entry:
-        # expired
-        rag_query_cache.pop(key, None)
-    return None
 
-def _rag_cache_set(index_key: str, query: str, results):
-    key = _rag_cache_key(index_key, query)
-    rag_query_cache[key] = {
-        'results': results,
-        'expires_at': time.time() + rag_query_cache_ttl_seconds
-    }
 
-def _rag_cache_invalidate():
-    rag_query_cache.clear()
 
-def _ensure_instance_paths():
-    inst = Path('instance')
-    inst.mkdir(parents=True, exist_ok=True)
-    rag_index_paths['tools'] = str(inst / 'faiss_tools.index')
-    rag_index_paths['prompts'] = str(inst / 'faiss_prompts.index')
-    rag_index_paths['posts'] = str(inst / 'faiss_posts.index')
-    rag_payload_paths['tools'] = str(inst / 'faiss_tools_payloads.json')
-    rag_payload_paths['prompts'] = str(inst / 'faiss_prompts_payloads.json')
-    rag_payload_paths['posts'] = str(inst / 'faiss_posts_payloads.json')
 
-def _load_embedding_backend():
-    """Select embedding backend: OpenAI if key present else MiniLM; fallback to TF-IDF only."""
-    global rag_model, rag_use_openai, rag_use_embeddings
-    openai_key = os.environ.get('OPENAI_API_KEY') or os.environ.get('OPENAI_KEY')
-    try:
-        if openai_key:
-            # Lazy import
-            from openai import OpenAI  # type: ignore
-            rag_use_openai = True
-            rag_model = OpenAI(api_key=openai_key)
-            rag_use_embeddings = True
-            return True
-        else:
-            from sentence_transformers import SentenceTransformer
-            rag_model = SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')
-            rag_use_openai = False
-            rag_use_embeddings = True
-            return True
-    except Exception:
-        rag_model = None
-        rag_use_openai = False
-        rag_use_embeddings = False
-        return False
 
-def _embed_texts(texts: List[str]):
-    """Return numpy float32 matrix of normalized embeddings, or None if unavailable."""
-    if not rag_use_embeddings or not texts:
-        return None
-    try:
-        import numpy as np
-        if rag_use_openai:
-            # Use text-embedding-3-small for cost-effective 1536-d
-            vectors = []
-            for t in texts:
-                res = rag_model.embeddings.create(input=t, model='text-embedding-3-small')
-                vec = np.array(res.data[0].embedding, dtype='float32')
-                # normalize
-                norm = np.linalg.norm(vec) + 1e-12
-                vectors.append((vec / norm).astype('float32'))
-            return np.vstack(vectors)
-        else:
-            from sentence_transformers import SentenceTransformer  # noqa: F401
-            emb = rag_model.encode(texts, normalize_embeddings=True)
-            return emb.astype('float32')
-    except Exception:
-        return None
 
-def _faiss_build_and_save(index_key: str, texts: List[str], payloads: List[dict]):
-    """Build FAISS IP index and persist along with payloads."""
-    try:
-        import faiss
-        import numpy as np
-        vecs = _embed_texts(texts)
-        if vecs is None or vecs.size == 0:
-            rag_indexes[index_key] = None
-            rag_payloads[index_key] = payloads
-            return False
-        dim = vecs.shape[1]
-        index = faiss.IndexFlatIP(dim)
-        index.add(vecs)
-        rag_indexes[index_key] = index
-        rag_payloads[index_key] = payloads
-        # persist
-        faiss.write_index(index, rag_index_paths[index_key])
-        with open(rag_payload_paths[index_key], 'w', encoding='utf-8') as f:
-            json.dump(payloads, f)
-        return True
-    except Exception:
-        rag_indexes[index_key] = None
-        rag_payloads[index_key] = payloads
-        return False
 
-def _faiss_load(index_key: str):
-    try:
-        import faiss
-        if os.path.exists(rag_index_paths[index_key]) and os.path.exists(rag_payload_paths[index_key]):
-            index = faiss.read_index(rag_index_paths[index_key])
-            with open(rag_payload_paths[index_key], 'r', encoding='utf-8') as f:
-                payloads = json.load(f)
-            rag_indexes[index_key] = index
-            rag_payloads[index_key] = payloads
-            return True
-        return False
-    except Exception:
-        return False
-
-def _build_corpus_tools():
-    tools = Tool.query.all()
-    texts, payloads = [], []
-    for t in tools:
-        try:
-            tags = ' '.join(json.loads(t.tags) if t.tags else [])
-        except Exception:
-            tags = ''
-        texts.append(f"{t.name}. {t.short_description}. {t.description}. {t.category}. {tags}. {t.website}")
-        payloads.append({'type': 'tool', 'id': t.id})
-    return texts, payloads
-
-def _build_corpus_prompts():
-    prompts = Prompt.query.all()
-    texts = [f"{p.title}. {p.content}. {p.tool}. {p.category}" for p in prompts]
-    payloads = [{'type': 'prompt', 'id': p.id} for p in prompts]
-    return texts, payloads
-
-def _build_corpus_posts():
-    posts = Post.query.all()
-    texts = [f"{p.title}. {p.content}" for p in posts]
-    payloads = [{'type': 'post', 'id': p.id} for p in posts]
-    return texts, payloads
-
-def rebuild_index(index_key: str):
-    _ensure_instance_paths()
-    if index_key == 'tools':
-        texts, payloads = _build_corpus_tools()
-    elif index_key == 'prompts':
-        texts, payloads = _build_corpus_prompts()
-    elif index_key == 'posts':
-        texts, payloads = _build_corpus_posts()
-    else:
-        return False
-    ok = _faiss_build_and_save(index_key, texts, payloads)
-    _rag_cache_invalidate()
-    return ok
-
-def _retrieve_with_faiss(index_key: str, query: str, k: int = 50):
-    """Return list of payload dicts for top-k; falls back to empty list when unavailable. Caches results."""
-    if not query:
-        return []
-    cached = _rag_cache_get(index_key, query)
-    if cached is not None:
-        return cached
-    try:
-        import numpy as np
-        if rag_indexes.get(index_key) is None or rag_model is None or not rag_use_embeddings:
-            return []
-        qv = _embed_texts([query])
-        if qv is None:
-            return []
-        D, I = rag_indexes[index_key].search(qv, k)
-        indices = [i for i in I[0] if i >= 0 and i < len(rag_payloads[index_key])]
-        results = [rag_payloads[index_key][i] for i in indices]
-        _rag_cache_set(index_key, query, results)
-        return results
-    except Exception:
-        return []
-
-def _hybrid_rerank(query: str, items: List[dict], item_type: str):
-    """Compute hybrid score using simple TF-IDF + metadata. Return list of (score, item_dict)."""
-    from sklearn.feature_extraction.text import TfidfVectorizer
-    from sklearn.metrics.pairwise import linear_kernel
-    corpus_texts = []
-    objects = []
-    if item_type == 'tool':
-        for it in items:
-            t = Tool.query.get(it['id'])
-            if not t:
-                continue
-            try:
-                tags_list = json.loads(t.tags) if t.tags else []
-            except Exception:
-                tags_list = []
-            corpus_texts.append(' '.join([
-                t.name or '', t.short_description or '', t.description or '', t.category or '', ' '.join(tags_list)
-            ]))
-            objects.append(t)
-    elif item_type == 'prompt':
-        for it in items:
-            p = Prompt.query.get(it['id'])
-            if p:
-                corpus_texts.append(' '.join([p.title or '', p.content or '', p.tool or '', p.category or '']))
-                objects.append(p)
-    elif item_type == 'post':
-        for it in items:
-            p = Post.query.get(it['id'])
-            if p:
-                corpus_texts.append(' '.join([p.title or '', p.content or '']))
-                objects.append(p)
-
-    bm25_like = [0.0] * len(objects)
-    if corpus_texts:
-        try:
-            vectorizer = TfidfVectorizer(stop_words='english', max_features=5000)
-            tfidf = vectorizer.fit_transform(corpus_texts)
-            qv = vectorizer.transform([query])
-            cosine = linear_kernel(qv, tfidf).flatten().tolist()
-            bm25_like = cosine
-        except Exception:
-            pass
-
-    scored = []
-    for i, obj in enumerate(objects):
-        meta_bonus = 0.0
-        if isinstance(obj, Tool):
-            rating = float(obj.rating or 0.0) / 5.0
-            reviews = math.log((obj.review_count or 0) + 1)
-            meta_bonus += 0.07 * rating + 0.03 * reviews
-        elif isinstance(obj, Prompt):
-            votes = (obj.upvotes or 0) - (obj.downvotes or 0)
-            meta_bonus += 0.05 * min(1.0, votes / 10.0)
-        elif isinstance(obj, Post):
-            meta_bonus += 0.03 * min(1.0, (obj.upvotes or 0) / 10.0)
-        score = 0.9 * float(bm25_like[i]) + meta_bonus
-        scored.append((score, obj))
-    scored.sort(key=lambda x: x[0], reverse=True)
-    return scored
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'your-secret-key-here'
@@ -1177,23 +918,50 @@ def agent_chat():
         intent = 'tools'
         q += ' marketing content seo campaign social ads'
 
-    # Retrieve candidates via FAISS if available
-    faiss_key = 'tools' if intent == 'tools' else ('prompts' if intent == 'prompts' else 'posts')
-    faiss_payloads = _retrieve_with_faiss(faiss_key, q, k=50)
-
-    # Fallback: build naive candidate lists if FAISS empty
-    if not faiss_payloads:
-        if intent == 'tools':
-            faiss_payloads = [{'type': 'tool', 'id': t.id} for t in Tool.query.limit(200).all()]
-        elif intent == 'prompts':
-            faiss_payloads = [{'type': 'prompt', 'id': p.id} for p in Prompt.query.limit(200).all()]
-        else:
-            faiss_payloads = [{'type': 'post', 'id': p.id} for p in Post.query.limit(200).all()]
-
-    # Hybrid rerank with TF-IDF + metadata
-    item_type = 'tool' if intent == 'tools' else ('prompt' if intent == 'prompts' else 'post')
-    scored = _hybrid_rerank(q, faiss_payloads, item_type)
-    topn = scored[:8]
+    # Simple database search based on intent
+    if intent == 'tools':
+        # Search tools by name, description, or category
+        search_terms = q.split()
+        query = Tool.query
+        for term in search_terms:
+            query = query.filter(
+                db.or_(
+                    Tool.name.contains(term),
+                    Tool.description.contains(term),
+                    Tool.short_description.contains(term),
+                    Tool.category.contains(term)
+                )
+            )
+        tools = query.order_by(Tool.rating.desc(), Tool.review_count.desc()).limit(8).all()
+        topn = [(1.0, tool) for tool in tools]
+    elif intent == 'prompts':
+        # Search prompts by title, content, or tool
+        search_terms = q.split()
+        query = Prompt.query
+        for term in search_terms:
+            query = query.filter(
+                db.or_(
+                    Prompt.title.contains(term),
+                    Prompt.content.contains(term),
+                    Prompt.tool.contains(term),
+                    Prompt.category.contains(term)
+                )
+            )
+        prompts = query.order_by(Prompt.upvotes.desc(), Prompt.likes.desc()).limit(8).all()
+        topn = [(1.0, prompt) for prompt in prompts]
+    else:  # posts
+        # Search posts by title or content
+        search_terms = q.split()
+        query = Post.query
+        for term in search_terms:
+            query = query.filter(
+                db.or_(
+                    Post.title.contains(term),
+                    Post.content.contains(term)
+                )
+            )
+        posts = query.order_by(Post.upvotes.desc(), Post.likes.desc()).limit(8).all()
+        topn = [(1.0, post) for post in posts]
 
     # Compose grounded snippets and links
     items = []
@@ -2023,16 +1791,14 @@ def test_prompt():
 
 @app.route('/api/agent/selftest')
 def agent_selftest():
-    """Quick health check for RAG pipeline."""
+    """Quick health check for the system."""
     status = {
-        'rag_enabled': rag_enabled,
-        'embeddings_available': bool(rag_model is not None and rag_use_embeddings),
-        'indexes': {k: rag_indexes[k] is not None for k in ['tools', 'prompts', 'posts']}
+        'system_enabled': True,
+        'database_available': True,
+        'tools_count': Tool.query.count(),
+        'prompts_count': Prompt.query.count(),
+        'posts_count': Post.query.count()
     }
-    # Try a small retrieval
-    sample_q = request.args.get('q', 'best ai writing tool')
-    tools_hits = _retrieve_with_faiss('tools', sample_q, k=5)
-    status['sample_tools_hits'] = len(tools_hits)
     return jsonify(status)
 
 @app.route('/api/edit/prompt/<int:prompt_id>', methods=['PUT'])
@@ -2217,11 +1983,6 @@ def upload_prompt():
     # Record activity and award points
     record_activity(current_user.id, 'upload_prompt', 10, f'Uploaded prompt: {title}')
     check_badge_conditions(current_user)
-    # RAG incremental rebuild
-    try:
-        rebuild_index('prompts')
-    except Exception:
-        pass
     
     return jsonify({
         'success': True,
@@ -2637,28 +2398,6 @@ if __name__ == '__main__':
             from sample_data import create_sample_data
             create_sample_data()
 
-        # Build/load RAG indexes with persistence (best-effort)
-        try:
-            _ensure_instance_paths()
-            _load_embedding_backend()
-
-            # Try loading persisted indexes; if missing, build
-            loaded_tools = _faiss_load('tools')
-            loaded_prompts = _faiss_load('prompts')
-            loaded_posts = _faiss_load('posts')
-
-            if not loaded_tools:
-                t_texts, t_payloads = _build_corpus_tools()
-                _faiss_build_and_save('tools', t_texts, t_payloads)
-            if not loaded_prompts:
-                p_texts, p_payloads = _build_corpus_prompts()
-                _faiss_build_and_save('prompts', p_texts, p_payloads)
-            if not loaded_posts:
-                po_texts, po_payloads = _build_corpus_posts()
-                _faiss_build_and_save('posts', po_texts, po_payloads)
-
-            rag_enabled = True
-        except Exception:
-            rag_enabled = False
+        print("🚀 Starting AI Tools Hub...")
     
     app.run(debug=True, host='0.0.0.0', port=5000) 
