@@ -1,4 +1,5 @@
 from flask import Flask, render_template, request, jsonify, redirect, url_for, session
+from sqlalchemy import text
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
 from models import db, User, Tool, Prompt, Post, Category, ToolBookmark, PromptBookmark, ToolVote, PromptVote, PostVote, FollowedCategory, UserActivity, UserNotification, PromptLike, PostLike, ToolReview, PostComment, CommentLike
@@ -813,7 +814,37 @@ def advanced_search():
 @app.route('/tool/<int:tool_id>')
 def tool_detail(tool_id):
     tool = Tool.query.get_or_404(tool_id)
-    return render_template('tool_detail.html', tool=tool)
+    # Find similar tools: prioritize same category, then tag overlap, exclude current tool
+    similar = Tool.query.filter(
+        Tool.id != tool.id,
+        Tool.category == tool.category
+    ).order_by(Tool.review_count.desc(), Tool.rating.desc()).limit(6).all()
+
+    # Fallback by tag overlap if needed
+    if len(similar) < 3:
+        try:
+            tag_list = []
+            try:
+                tag_list = json.loads(tool.tags) if tool.tags else []
+            except Exception:
+                tag_list = []
+            q = Tool.query.filter(Tool.id != tool.id)
+            if tag_list:
+                like_filters = [Tool.tags.ilike(f'%{t}%') for t in tag_list]
+                q = q.filter(db.or_(*like_filters))
+            similar_extra = q.order_by(Tool.review_count.desc(), Tool.rating.desc()).limit(6).all()
+            # merge unique
+            existing_ids = {t.id for t in similar}
+            for t in similar_extra:
+                if t.id not in existing_ids:
+                    similar.append(t)
+                if len(similar) >= 6:
+                    break
+        except Exception:
+            pass
+
+    similar_tools = similar[:3]
+    return render_template('tool_detail.html', tool=tool, similar_tools=similar_tools)
 
 @app.route('/prompt/<int:prompt_id>')
 def prompt_detail(prompt_id):
@@ -954,13 +985,20 @@ def community():
         search = request.args.get('search', '')
         filter_type = request.args.get('filter', 'all')  # all, my_posts
         
-        if tab == 'posts':
+        posts = []
+        if tab in ['posts', 'discussions', 'questions']:
             posts = Post.query
             
             # Handle filter types
             if filter_type == 'my_posts' and current_user.is_authenticated:
                 # Show only posts by the current user
                 posts = posts.filter(Post.author_id == current_user.id)
+            
+            # Filter by type for discussions and questions
+            if tab == 'discussions':
+                posts = posts.filter(Post.type == 'discussion')
+            elif tab == 'questions':
+                posts = posts.filter(Post.type == 'question')
             
             # Handle search
             if search:
@@ -978,8 +1016,6 @@ def community():
                 posts = posts.order_by(Post.comments.desc())
             
             posts = posts.all()
-        else:
-            posts = []
         
         users = User.query.order_by(User.points.desc()).limit(10).all()
         
@@ -1698,9 +1734,27 @@ def delete_post(post_id):
             'message': 'You can only delete your own posts'
         }), 403
     
-    # Delete the post
-    db.session.delete(post)
-    db.session.commit()
+    # Manually cascade delete related entities to avoid FK issues
+    try:
+        # Delete comment likes linked to this post's comments
+        comment_ids = [c.id for c in PostComment.query.filter_by(post_id=post.id).all()]
+        if comment_ids:
+            CommentLike.query.filter(CommentLike.comment_id.in_(comment_ids)).delete(synchronize_session=False)
+        # Delete post comments (including replies)
+        PostComment.query.filter_by(post_id=post.id).delete(synchronize_session=False)
+        # Delete post likes
+        PostLike.query.filter_by(post_id=post.id).delete(synchronize_session=False)
+        # Delete post votes
+        PostVote.query.filter_by(post_id=post.id).delete(synchronize_session=False)
+        # Finally delete the post
+        db.session.delete(post)
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'message': 'Failed to delete post. Please try again.'
+        }), 500
     
     return jsonify({
         'success': True,
@@ -1761,6 +1815,7 @@ def upload_post():
     # Validate required fields
     title = data.get('title', '').strip()
     content = data.get('content', '').strip()
+    post_type = (data.get('type') or 'post').strip()
     tags = data.get('tags', [])
     
     if not all([title, content]):
@@ -1774,6 +1829,7 @@ def upload_post():
         title=title,
         content=content,
         author_id=current_user.id,
+        type=post_type if post_type in ['post', 'review', 'tutorial', 'question', 'discussion'] else 'post',
         tags=json.dumps(tags)
     )
     
@@ -2142,6 +2198,16 @@ def saved_items():
 if __name__ == '__main__':
     with app.app_context():
         db.create_all()
+        # Lightweight migration: ensure 'type' column exists on 'post' table
+        try:
+            result = db.session.execute(text("PRAGMA table_info(post)"))
+            columns = [row[1] for row in result.fetchall()]
+            if 'type' not in columns:
+                db.session.execute(text("ALTER TABLE post ADD COLUMN type VARCHAR(20) NOT NULL DEFAULT 'post'"))
+                db.session.commit()
+        except Exception as e:
+            # Don't block app startup if migration check fails
+            pass
         
         # Initialize with sample data if database is empty
         if not Tool.query.first():

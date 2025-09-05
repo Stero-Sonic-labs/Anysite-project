@@ -143,6 +143,7 @@ class Post(db.Model):
     content = db.Column(db.Text, nullable=False)
     author_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     author = db.relationship('User', backref='posts')
+    type = db.Column(db.String(20), default='post', nullable=False)
     upvotes = db.Column(db.Integer, default=0)
     comments = db.Column(db.Integer, default=0)
     likes = db.Column(db.Integer, default=0)
