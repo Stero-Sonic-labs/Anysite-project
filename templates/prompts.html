@@ -166,18 +166,41 @@
                      <button class="text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300 text-xs font-medium read-more-btn mt-1" 
                              data-prompt-title="{{ prompt.title }}" 
                              data-prompt-content="{{ prompt.content }}" 
-                             data-prompt-tool="{{ prompt.tool }}">
+                             data-prompt-tool="{{ prompt.tool }}"
+                             data-prompt-tool-website="{{ prompt.tool_website or '' }}">
                          Read More
                      </button>
                  </div>
 
                 <!-- Author Info -->
-                <div class="flex items-center space-x-3 mb-4">
-                    <div class="text-xl">{{ prompt.author.avatar }}</div>
-                    <div>
-                        <p class="text-sm font-medium text-gray-900 dark:text-white">{{ prompt.author.username }}</p>
-                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ prompt.created_at.strftime('%b %d, %Y') }}</p>
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center space-x-3">
+                        <div class="text-xl">{{ prompt.author.avatar }}</div>
+                        <div>
+                            <p class="text-sm font-medium text-gray-900 dark:text-white">{{ prompt.author.username }}</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ prompt.created_at.strftime('%b %d, %Y') }}</p>
+                        </div>
                     </div>
+                    
+                    <!-- Edit/Delete buttons for current user's prompts -->
+                    {% if current_user.is_authenticated and prompt.author_id == current_user.id %}
+                    <div class="flex space-x-2">
+                        <button class="edit-prompt-btn px-2 py-1 text-xs text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 border border-blue-200 dark:border-blue-700 rounded hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors"
+                                data-prompt-id="{{ prompt.id }}"
+                                data-prompt-title="{{ prompt.title }}"
+                                data-prompt-content="{{ prompt.content }}"
+                                data-prompt-category="{{ prompt.category }}"
+                                data-prompt-tool="{{ prompt.tool }}"
+                                data-prompt-tags="{{ prompt.tags }}">
+                            Edit
+                        </button>
+                        <button class="delete-prompt-btn px-2 py-1 text-xs text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 border border-red-200 dark:border-red-700 rounded hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                                data-prompt-id="{{ prompt.id }}"
+                                data-prompt-title="{{ prompt.title }}">
+                            Delete
+                        </button>
+                    </div>
+                    {% endif %}
                 </div>
 
                 <!-- Stats & Actions -->
@@ -209,7 +232,8 @@
                          <button class="test-prompt px-3 py-1 bg-purple-100 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 text-xs font-medium rounded-lg hover:bg-purple-200 dark:hover:bg-purple-900/30 transition-colors" 
                                  data-prompt-id="{{ prompt.id }}" 
                                  data-prompt-content="{{ prompt.content }}"
-                                 data-tool="{{ prompt.tool }}">
+                                 data-tool="{{ prompt.tool }}"
+                                 data-tool-website="{{ prompt.tool_website or '' }}">
                              Test Prompt
                          </button>
                          <button class="quick-test px-3 py-1 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-xs font-medium rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors" 
@@ -292,16 +316,23 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-2">Tool *</label>
-                            <select name="tool" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
-                                <option value="">Select a tool</option>
-                                <option value="ChatGPT">ChatGPT</option>
-                                <option value="Midjourney">Midjourney</option>
-                                <option value="Claude">Claude</option>
-                                <option value="DALL-E">DALL-E</option>
-                                <option value="Stable Diffusion">Stable Diffusion</option>
-                                <option value="Other">Other</option>
-                            </select>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tool *</label>
+                            <div class="relative">
+                                <input
+                                    type="text"
+                                    id="toolSearchInput"
+                                    name="tool"
+                                    required
+                                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                    placeholder="Search for a tool..."
+                                    autocomplete="off"
+                                >
+                                <div id="toolSearchResults" class="absolute z-10 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg hidden max-h-60 overflow-y-auto">
+                                    <!-- Search results will be populated here -->
+                                </div>
+                                <input type="hidden" id="selectedToolId" name="tool_id">
+                                <input type="hidden" id="selectedToolWebsite" name="tool_website">
+                            </div>
                         </div>
 
                         <div>
@@ -423,17 +454,20 @@
                     <!-- Tool Selection -->
                     <div>
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tool</label>
-                        <select id="promptDetailTool" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
-                            <option value="ChatGPT">ChatGPT</option>
-                            <option value="Claude">Claude</option>
-                            <option value="Midjourney">Midjourney</option>
-                            <option value="DALL-E">DALL-E</option>
-                            <option value="Stable Diffusion">Stable Diffusion</option>
-                            <option value="Bard">Bard</option>
-                            <option value="Bing Chat">Bing Chat</option>
-                            <option value="Perplexity">Perplexity</option>
-                            <option value="You.com">You.com</option>
-                        </select>
+                        <div class="relative">
+                            <input
+                                type="text"
+                                id="promptDetailToolSearch"
+                                class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                placeholder="Search for a tool..."
+                                autocomplete="off"
+                            >
+                            <div id="promptDetailToolResults" class="absolute z-10 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg hidden max-h-60 overflow-y-auto">
+                                <!-- Search results will be populated here -->
+                            </div>
+                            <input type="hidden" id="promptDetailToolId">
+                            <input type="hidden" id="promptDetailToolWebsite">
+                        </div>
                     </div>
 
                     <!-- Prompt Content -->
@@ -471,6 +505,94 @@
                         </button>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Prompt Modal -->
+<div id="editPromptModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <div class="bg-white dark:bg-gray-800 rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Edit Prompt</h2>
+                    <button id="closeEditModal" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <form id="editPromptForm" class="space-y-6">
+                    <input type="hidden" id="editPromptId" name="prompt_id">
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Prompt Title *</label>
+                        <input type="text" id="editPromptTitle" name="title" required
+                               class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                               placeholder="e.g., Marketing Email Template">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Prompt Content *</label>
+                        <textarea id="editPromptContent" name="content" rows="6" required
+                                  class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                  placeholder="Enter your prompt content here..."></textarea>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tool *</label>
+                            <div class="relative">
+                                <input
+                                    type="text"
+                                    id="editToolSearchInput"
+                                    name="tool"
+                                    required
+                                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                    placeholder="Search for a tool..."
+                                    autocomplete="off"
+                                >
+                                <div id="editToolSearchResults" class="absolute z-10 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg shadow-lg hidden max-h-60 overflow-y-auto">
+                                    <!-- Search results will be populated here -->
+                                </div>
+                                <input type="hidden" id="editSelectedToolId" name="tool_id">
+                                <input type="hidden" id="editSelectedToolWebsite" name="tool_website">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Category *</label>
+                            <select id="editPromptCategory" name="category" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                                <option value="">Select a category</option>
+                                <option value="Marketing">Marketing</option>
+                                <option value="Coding">Coding</option>
+                                <option value="Writing">Writing</option>
+                                <option value="Art">Art</option>
+                                <option value="Education">Education</option>
+                                <option value="Business">Business</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tags (comma-separated)</label>
+                        <input type="text" id="editPromptTags" name="tags"
+                               class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                               placeholder="e.g., email, marketing, conversion">
+                    </div>
+
+                    <div class="flex space-x-3 pt-4 border-t border-gray-200 dark:border-gray-600">
+                        <button type="button" id="cancelEdit" class="flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
+                            Cancel
+                        </button>
+                        <button type="submit" class="flex-1 px-4 py-2 bg-purple-600 text-white font-medium rounded-lg hover:bg-purple-700 transition-colors">
+                            Update Prompt
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
@@ -525,6 +647,11 @@ document.addEventListener('DOMContentLoaded', function() {
         submitBtn.textContent = 'Uploading...';
         submitBtn.disabled = true;
         
+        // Get selected tool data
+        const selectedToolId = document.getElementById('selectedToolId').value;
+        const selectedToolWebsite = document.getElementById('selectedToolWebsite').value;
+        const toolName = data.tool;
+        
         // Make API call to upload prompt
         fetch('/api/upload/prompt', {
             method: 'POST',
@@ -535,7 +662,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 title: data.title,
                 content: data.content,
                 category: data.category,
-                tool: data.tool,
+                tool: toolName,
+                tool_id: selectedToolId,
+                tool_website: selectedToolWebsite,
                 tags: tags
             })
         })
@@ -595,7 +724,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const resultCount = document.getElementById('resultCount');
 
     // Filter Change Handler
-    function updateFilters() {
+    function updateFilters(filterType = 'all') {
         const search = searchInput.value;
         const tool = toolFilter.value;
         const category = categoryFilter.value;
@@ -607,6 +736,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (tool !== 'All') params.append('tool', tool);
         if (category !== 'All') params.append('category', category);
         if (sort !== 'popular') params.append('sort', sort);
+        if (filterType !== 'all') params.append('filter', filterType);
 
         // Redirect with new filters
         window.location.href = `${window.location.pathname}?${params.toString()}`;
@@ -631,12 +761,137 @@ document.addEventListener('DOMContentLoaded', function() {
     // Quick Action Buttons
     document.getElementById('showBookmarked').addEventListener('click', function() {
         showNotification('Showing your bookmarked prompts...', 'info');
-        // In a real implementation, this would filter to show only bookmarked prompts
+        updateFilters('bookmarked');
     });
 
     document.getElementById('showMyPrompts').addEventListener('click', function() {
         showNotification('Showing your uploaded prompts...', 'info');
-        // In a real implementation, this would filter to show only user's prompts
+        updateFilters('my_prompts');
+    });
+
+    // Edit Prompt Functionality
+    document.querySelectorAll('.edit-prompt-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const promptId = this.dataset.promptId;
+            const title = this.dataset.promptTitle;
+            const content = this.dataset.promptContent;
+            const category = this.dataset.promptCategory;
+            const tool = this.dataset.promptTool;
+            const tags = this.dataset.promptTags;
+            
+            // Populate edit form
+            document.getElementById('editPromptId').value = promptId;
+            document.getElementById('editPromptTitle').value = title;
+            document.getElementById('editPromptContent').value = content;
+            document.getElementById('editPromptCategory').value = category;
+            document.getElementById('editToolSearchInput').value = tool;
+            document.getElementById('editPromptTags').value = tags;
+            
+            // Show edit modal
+            document.getElementById('editPromptModal').classList.remove('hidden');
+        });
+    });
+
+    // Delete Prompt Functionality
+    document.querySelectorAll('.delete-prompt-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const promptId = this.dataset.promptId;
+            const title = this.dataset.promptTitle;
+            
+            if (confirm(`Are you sure you want to delete "${title}"? This action cannot be undone.`)) {
+                fetch(`/api/delete/prompt/${promptId}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showNotification('Prompt deleted successfully!', 'success');
+                        setTimeout(() => { window.location.reload(); }, 1000);
+                    } else {
+                        showNotification(data.message || 'Error deleting prompt', 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Delete error:', error);
+                    showNotification('Error deleting prompt. Please try again.', 'error');
+                });
+            }
+        });
+    });
+
+    // Edit Modal Controls
+    const editModal = document.getElementById('editPromptModal');
+    const closeEditModal = document.getElementById('closeEditModal');
+    const cancelEdit = document.getElementById('cancelEdit');
+    const editPromptForm = document.getElementById('editPromptForm');
+
+    closeEditModal.addEventListener('click', function() {
+        editModal.classList.add('hidden');
+    });
+
+    cancelEdit.addEventListener('click', function() {
+        editModal.classList.add('hidden');
+    });
+
+    editModal.addEventListener('click', function(e) {
+        if (e.target === editModal) {
+            editModal.classList.add('hidden');
+        }
+    });
+
+    // Edit Form Submission
+    editPromptForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(editPromptForm);
+        const data = Object.fromEntries(formData);
+        const tags = data.tags ? data.tags.split(',').map(tag => tag.trim()).filter(tag => tag) : [];
+        
+        const submitBtn = editPromptForm.querySelector('button[type="submit"]');
+        submitBtn.textContent = 'Updating...';
+        submitBtn.disabled = true;
+        
+        // Get selected tool data
+        const selectedToolId = document.getElementById('editSelectedToolId').value;
+        const selectedToolWebsite = document.getElementById('editSelectedToolWebsite').value;
+        const toolName = data.tool;
+        
+        fetch(`/api/edit/prompt/${data.prompt_id}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                title: data.title,
+                content: data.content,
+                category: data.category,
+                tool: toolName,
+                tool_id: selectedToolId,
+                tool_website: selectedToolWebsite,
+                tags: tags
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                editModal.classList.add('hidden');
+                showNotification('Prompt updated successfully!', 'success');
+                setTimeout(() => { window.location.reload(); }, 1000);
+            } else {
+                showNotification(data.message || 'Error updating prompt', 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Update error:', error);
+            showNotification('Error updating prompt. Please try again.', 'error');
+        })
+        .finally(() => {
+            submitBtn.textContent = 'Update Prompt';
+            submitBtn.disabled = false;
+        });
     });
 
     // Notification Helper
@@ -748,17 +1003,99 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
+    // Tool Search Functionality
+    function setupToolSearch(inputId, resultsId, toolIdInput, toolWebsiteInput) {
+        const searchInput = document.getElementById(inputId);
+        const resultsDiv = document.getElementById(resultsId);
+        const toolIdField = document.getElementById(toolIdInput);
+        const toolWebsiteField = document.getElementById(toolWebsiteInput);
+        
+        let searchTimeout;
+        
+        searchInput.addEventListener('input', function() {
+            const query = this.value.trim();
+            
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => {
+                if (query.length >= 2) {
+                    searchTools(query, resultsDiv, toolIdField, toolWebsiteField, searchInput);
+                } else if (query.length === 0) {
+                    resultsDiv.classList.add('hidden');
+                }
+            }, 300);
+        });
+        
+        // Hide results when clicking outside
+        document.addEventListener('click', function(e) {
+            if (!searchInput.contains(e.target) && !resultsDiv.contains(e.target)) {
+                resultsDiv.classList.add('hidden');
+            }
+        });
+    }
+    
+    function searchTools(query, resultsDiv, toolIdField, toolWebsiteField, searchInput) {
+        fetch(`/api/tools/search?q=${encodeURIComponent(query)}&limit=10`)
+            .then(response => response.json())
+            .then(tools => {
+                if (tools.length === 0) {
+                    resultsDiv.innerHTML = '<div class="p-3 text-gray-500 dark:text-gray-400 text-sm">No tools found</div>';
+                } else {
+                    resultsDiv.innerHTML = tools.map(tool => `
+                        <div class="tool-result p-3 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer border-b border-gray-200 dark:border-gray-600 last:border-b-0" 
+                             data-tool-id="${tool.id}" 
+                             data-tool-name="${tool.name}" 
+                             data-tool-website="${tool.website}">
+                            <div class="font-medium text-gray-900 dark:text-white">${tool.name}</div>
+                            <div class="text-sm text-gray-500 dark:text-gray-400">${tool.description}</div>
+                            <div class="text-xs text-gray-400 dark:text-gray-500">${tool.category}</div>
+                        </div>
+                    `).join('');
+                    
+                    // Add click handlers to results
+                    resultsDiv.querySelectorAll('.tool-result').forEach(result => {
+                        result.addEventListener('click', function() {
+                            const toolId = this.dataset.toolId;
+                            const toolName = this.dataset.toolName;
+                            const toolWebsite = this.dataset.toolWebsite;
+                            
+                            searchInput.value = toolName;
+                            toolIdField.value = toolId;
+                            toolWebsiteField.value = toolWebsite;
+                            resultsDiv.classList.add('hidden');
+                        });
+                    });
+                }
+                resultsDiv.classList.remove('hidden');
+            })
+            .catch(error => {
+                console.error('Error searching tools:', error);
+                resultsDiv.innerHTML = '<div class="p-3 text-red-500 text-sm">Error searching tools</div>';
+                resultsDiv.classList.remove('hidden');
+            });
+    }
+    
+    // Setup tool search for upload modal
+    setupToolSearch('toolSearchInput', 'toolSearchResults', 'selectedToolId', 'selectedToolWebsite');
+    
+    // Setup tool search for prompt detail modal
+    setupToolSearch('promptDetailToolSearch', 'promptDetailToolResults', 'promptDetailToolId', 'promptDetailToolWebsite');
+    
+    // Setup tool search for edit modal
+    setupToolSearch('editToolSearchInput', 'editToolSearchResults', 'editSelectedToolId', 'editSelectedToolWebsite');
+
     // Read More functionality - Open modal
     document.querySelectorAll('.read-more-btn').forEach(btn => {
         btn.addEventListener('click', function() {
             const title = this.dataset.promptTitle;
             const content = this.dataset.promptContent;
             const tool = this.dataset.promptTool;
+            const toolWebsite = this.dataset.promptToolWebsite;
             
             // Set modal content
             document.getElementById('promptDetailTitle').textContent = title;
             document.getElementById('promptDetailContent').textContent = content;
-            document.getElementById('promptDetailTool').value = tool;
+            document.getElementById('promptDetailToolSearch').value = tool;
+            document.getElementById('promptDetailToolWebsite').value = toolWebsite || '';
             document.getElementById('promptDetailInput').value = '';
             
             // Show modal
@@ -772,70 +1109,41 @@ document.addEventListener('DOMContentLoaded', function() {
             const promptId = this.dataset.promptId;
             const promptContent = this.dataset.promptContent;
             const tool = this.dataset.tool;
+            const toolWebsite = this.dataset.toolWebsite;
             
-            // Define tool URLs and configurations
-            const toolConfigs = {
-                'ChatGPT': {
-                    url: 'https://chat.openai.com/',
-                    name: 'ChatGPT',
-                    instructions: 'Click in the message box and press Ctrl+V to paste',
-                    supportsUrlParams: false
-                },
-                'Claude': {
-                    url: 'https://claude.ai/',
-                    name: 'Claude',
-                    instructions: 'Click in the message box and press Ctrl+V to paste',
-                    supportsUrlParams: false
-                },
-                'Midjourney': {
-                    url: 'https://www.midjourney.com/app/',
-                    name: 'Midjourney',
-                    instructions: 'Click in the prompt box and press Ctrl+V to paste',
-                    supportsUrlParams: false
-                },
-                'DALL-E': {
-                    url: 'https://labs.openai.com/',
-                    name: 'DALL-E',
-                    instructions: 'Click in the prompt box and press Ctrl+V to paste',
-                    supportsUrlParams: false
-                },
-                'Stable Diffusion': {
-                    url: 'https://stability.ai/',
-                    name: 'Stable Diffusion',
-                    instructions: 'Click in the prompt box and press Ctrl+V to paste',
-                    supportsUrlParams: false
-                },
-                'Bard': {
-                    url: 'https://bard.google.com/',
-                    name: 'Google Bard',
-                    instructions: 'Click in the message box and press Ctrl+V to paste',
-                    supportsUrlParams: false
-                },
-                'Bing Chat': {
-                    url: 'https://www.bing.com/chat',
-                    name: 'Bing Chat',
-                    instructions: 'Click in the message box and press Ctrl+V to paste',
-                    supportsUrlParams: false
-                },
-                'Perplexity': {
-                    url: `https://www.perplexity.ai/?q=${encodeURIComponent(promptContent)}`,
-                    name: 'Perplexity AI',
-                    instructions: 'Your prompt has been added to the URL! Just press Enter to search.',
-                    supportsUrlParams: true
-                },
-                'You.com': {
-                    url: `https://you.com/search?q=${encodeURIComponent(promptContent)}`,
-                    name: 'You.com',
-                    instructions: 'Your prompt has been added to the URL! Just press Enter to search.',
-                    supportsUrlParams: true
-                }
-            };
+            // Use database tool URL if available, otherwise fallback to hardcoded URLs
+            let toolUrl = toolWebsite;
+            let supportsUrlParams = false;
             
-            const config = toolConfigs[tool] || {
-                url: 'https://chat.openai.com/',
-                name: 'AI Tool',
-                instructions: 'Click in the input box and press Ctrl+V to paste',
-                supportsUrlParams: false
+            // Check if it's a search tool that supports URL parameters
+            if (tool.toLowerCase().includes('perplexity')) {
+                toolUrl = `https://www.perplexity.ai/?q=${encodeURIComponent(promptContent)}`;
+                supportsUrlParams = true;
+            } else if (tool.toLowerCase().includes('you.com')) {
+                toolUrl = `https://you.com/search?q=${encodeURIComponent(promptContent)}`;
+                supportsUrlParams = true;
+            } else if (!toolUrl || toolUrl.trim() === '') {
+                // Only use fallback URLs if no database URL is available
+                const fallbackUrls = {
+                    'ChatGPT': 'https://chat.openai.com/',
+                    'Claude': 'https://claude.ai/',
+                    'Midjourney': 'https://www.midjourney.com/app/',
+                    'DALL-E': 'https://labs.openai.com/',
+                    'Stable Diffusion': 'https://stability.ai/',
+                    'Bard': 'https://bard.google.com/',
+                    'Bing Chat': 'https://www.bing.com/chat'
+                };
+                
+                toolUrl = fallbackUrls[tool] || 'https://chat.openai.com/';
+            }
+            
+            const config = {
+                url: toolUrl,
+                name: tool || 'AI Tool',
+                instructions: supportsUrlParams ? 
+                    'Your prompt has been added to the URL! Just press Enter to submit.' :
+                    'Click in the input/message box and press Ctrl+V to paste',
+                supportsUrlParams: supportsUrlParams
             };
             
             // Copy prompt to clipboard first
@@ -1246,76 +1554,47 @@ document.addEventListener('DOMContentLoaded', function() {
     testPromptDetail.addEventListener('click', function() {
         const content = document.getElementById('promptDetailContent').textContent;
         const input = document.getElementById('promptDetailInput').value;
-        const tool = document.getElementById('promptDetailTool').value;
+        const toolWebsite = document.getElementById('promptDetailToolWebsite').value;
+        const toolName = document.getElementById('promptDetailToolSearch').value;
         
         let fullPrompt = content;
         if (input.trim()) {
             fullPrompt = content + '\n\nAdditional context: ' + input;
         }
         
-        // Define tool URLs and configurations
-        const toolConfigs = {
-            'ChatGPT': {
-                url: 'https://chat.openai.com/',
-                name: 'ChatGPT',
-                instructions: 'Click in the message box and press Ctrl+V to paste',
-                supportsUrlParams: false
-            },
-            'Claude': {
-                url: 'https://claude.ai/',
-                name: 'Claude',
-                instructions: 'Click in the message box and press Ctrl+V to paste',
-                supportsUrlParams: false
-            },
-            'Midjourney': {
-                url: 'https://www.midjourney.com/app/',
-                name: 'Midjourney',
-                instructions: 'Click in the prompt box and press Ctrl+V to paste',
-                supportsUrlParams: false
-            },
-            'DALL-E': {
-                url: 'https://labs.openai.com/',
-                name: 'DALL-E',
-                instructions: 'Click in the prompt box and press Ctrl+V to paste',
-                supportsUrlParams: false
-            },
-            'Stable Diffusion': {
-                url: 'https://stability.ai/',
-                name: 'Stable Diffusion',
-                instructions: 'Click in the prompt box and press Ctrl+V to paste',
-                supportsUrlParams: false
-            },
-            'Bard': {
-                url: 'https://bard.google.com/',
-                name: 'Google Bard',
-                instructions: 'Click in the message box and press Ctrl+V to paste',
-                supportsUrlParams: false
-            },
-            'Bing Chat': {
-                url: 'https://www.bing.com/chat',
-                name: 'Bing Chat',
-                instructions: 'Click in the message box and press Ctrl+V to paste',
-                supportsUrlParams: false
-            },
-            'Perplexity': {
-                url: `https://www.perplexity.ai/?q=${encodeURIComponent(fullPrompt)}`,
-                name: 'Perplexity AI',
-                instructions: 'Your prompt has been added to the URL! Just press Enter to search.',
-                supportsUrlParams: true
-            },
-            'You.com': {
-                url: `https://you.com/search?q=${encodeURIComponent(fullPrompt)}`,
-                name: 'You.com',
-                instructions: 'Your prompt has been added to the URL! Just press Enter to search.',
-                supportsUrlParams: true
-            }
-        };
+        // Use database tool URL if available, otherwise fallback to hardcoded URLs
+        let toolUrl = toolWebsite;
+        let supportsUrlParams = false;
         
-        const config = toolConfigs[tool] || {
-            url: 'https://chat.openai.com/',
-            name: 'AI Tool',
-            instructions: 'Click in the input box and press Ctrl+V to paste',
-            supportsUrlParams: false
+        // Check if it's a search tool that supports URL parameters
+        if (toolName.toLowerCase().includes('perplexity')) {
+            toolUrl = `https://www.perplexity.ai/?q=${encodeURIComponent(fullPrompt)}`;
+            supportsUrlParams = true;
+        } else if (toolName.toLowerCase().includes('you.com')) {
+            toolUrl = `https://you.com/search?q=${encodeURIComponent(fullPrompt)}`;
+            supportsUrlParams = true;
+        } else if (!toolUrl || toolUrl.trim() === '') {
+            // Only use fallback URLs if no database URL is available
+            const fallbackUrls = {
+                'ChatGPT': 'https://chat.openai.com/',
+                'Claude': 'https://claude.ai/',
+                'Midjourney': 'https://www.midjourney.com/app/',
+                'DALL-E': 'https://labs.openai.com/',
+                'Stable Diffusion': 'https://stability.ai/',
+                'Bard': 'https://bard.google.com/',
+                'Bing Chat': 'https://www.bing.com/chat'
+            };
+            
+            toolUrl = fallbackUrls[toolName] || 'https://chat.openai.com/';
+        }
+        
+        const config = {
+            url: toolUrl,
+            name: toolName || 'AI Tool',
+            instructions: supportsUrlParams ? 
+                'Your prompt has been added to the URL! Just press Enter to submit.' :
+                'Click in the input/message box and press Ctrl+V to paste',
+            supportsUrlParams: supportsUrlParams
         };
         
         // Copy prompt to clipboard first

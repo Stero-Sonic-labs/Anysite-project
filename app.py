@@ -874,8 +874,19 @@ def prompts():
         difficulty_filter = request.args.get('difficulty', 'All')
         author_filter = request.args.get('author', 'All')
         sort_by = request.args.get('sort', 'popular')
+        filter_type = request.args.get('filter', 'all')  # all, bookmarked, my_prompts
         
         prompts = Prompt.query
+        
+        # Handle filter types
+        if filter_type == 'bookmarked' and current_user.is_authenticated:
+            # Show only bookmarked prompts for the current user
+            prompts = prompts.join(PromptBookmark, Prompt.id == PromptBookmark.prompt_id).filter(
+                PromptBookmark.user_id == current_user.id
+            )
+        elif filter_type == 'my_prompts' and current_user.is_authenticated:
+            # Show only prompts uploaded by the current user
+            prompts = prompts.filter(Prompt.author_id == current_user.id)
         
         if search:
             prompts = prompts.filter(
@@ -925,7 +936,7 @@ def prompts():
         return render_template('prompts.html', prompts=prompts, search=search, 
                              selected_tool=tool_filter, selected_category=category_filter, 
                              selected_difficulty=difficulty_filter, selected_author=author_filter,
-                             sort_by=sort_by, tools=tools, categories=categories, authors=authors)
+                             sort_by=sort_by, filter_type=filter_type, tools=tools, categories=categories, authors=authors)
     except Exception as e:
         print(f"Error in prompts route: {e}")
         import traceback
@@ -933,7 +944,7 @@ def prompts():
         return render_template('prompts.html', prompts=[], search='', 
                              selected_tool='All', selected_category='All', 
                              selected_difficulty='All', selected_author='All',
-                             sort_by='popular', tools=[], categories=[], authors=[])
+                             sort_by='popular', filter_type='all', tools=[], categories=[], authors=[])
 
 @app.route('/community')
 def community():
@@ -1072,6 +1083,28 @@ def api_prompts():
         'tags': json.loads(prompt.tags),
         'created_at': prompt.created_at.isoformat()
     } for prompt in prompts])
+
+@app.route('/api/tools/search')
+def api_tools_search():
+    """API endpoint to search tools from database"""
+    query = request.args.get('q', '').strip()
+    limit = request.args.get('limit', 20, type=int)
+    
+    if not query:
+        # Return popular tools if no query
+        tools = Tool.query.order_by(Tool.rating.desc()).limit(limit).all()
+    else:
+        # Search tools by name
+        tools = Tool.query.filter(Tool.name.contains(query)).order_by(Tool.rating.desc()).limit(limit).all()
+    
+    return jsonify([{
+        'id': tool.id,
+        'name': tool.name,
+        'website': tool.website,
+        'description': tool.short_description,
+        'category': tool.category,
+        'rating': tool.rating
+    } for tool in tools])
 
 @app.route('/api/bookmark/tool/<int:tool_id>', methods=['POST'])
 @login_required
@@ -1535,6 +1568,72 @@ def test_prompt():
         }
     })
 
+@app.route('/api/edit/prompt/<int:prompt_id>', methods=['PUT'])
+@login_required
+def edit_prompt(prompt_id):
+    prompt = Prompt.query.get_or_404(prompt_id)
+    
+    # Check if user owns this prompt
+    if prompt.author_id != current_user.id:
+        return jsonify({
+            'success': False,
+            'message': 'You can only edit your own prompts'
+        }), 403
+    
+    data = request.get_json()
+    
+    # Validate required fields
+    title = data.get('title', '').strip()
+    content = data.get('content', '').strip()
+    category = data.get('category', '').strip()
+    tool = data.get('tool', '').strip()
+    tool_id = data.get('tool_id')
+    tool_website = data.get('tool_website', '')
+    tags = data.get('tags', [])
+    
+    if not all([title, content, category, tool]):
+        return jsonify({
+            'success': False,
+            'message': 'All fields are required'
+        }), 400
+    
+    # Update prompt
+    prompt.title = title
+    prompt.content = content
+    prompt.category = category
+    prompt.tool = tool
+    prompt.tool_id = tool_id
+    prompt.tool_website = tool_website
+    prompt.tags = json.dumps(tags)
+    
+    db.session.commit()
+    
+    return jsonify({
+        'success': True,
+        'message': 'Prompt updated successfully!'
+    })
+
+@app.route('/api/delete/prompt/<int:prompt_id>', methods=['DELETE'])
+@login_required
+def delete_prompt(prompt_id):
+    prompt = Prompt.query.get_or_404(prompt_id)
+    
+    # Check if user owns this prompt
+    if prompt.author_id != current_user.id:
+        return jsonify({
+            'success': False,
+            'message': 'You can only delete your own prompts'
+        }), 403
+    
+    # Delete the prompt
+    db.session.delete(prompt)
+    db.session.commit()
+    
+    return jsonify({
+        'success': True,
+        'message': 'Prompt deleted successfully!'
+    })
+
 @app.route('/api/upload/prompt', methods=['POST'])
 @login_required
 def upload_prompt():
@@ -1545,6 +1644,8 @@ def upload_prompt():
     content = data.get('content', '').strip()
     category = data.get('category', '').strip()
     tool = data.get('tool', '').strip()
+    tool_id = data.get('tool_id')
+    tool_website = data.get('tool_website', '')
     tags = data.get('tags', [])
     
     if not all([title, content, category, tool]):
@@ -1559,6 +1660,8 @@ def upload_prompt():
         content=content,
         category=category,
         tool=tool,
+        tool_id=tool_id,
+        tool_website=tool_website,
         author_id=current_user.id,
         tags=json.dumps(tags)
     )
