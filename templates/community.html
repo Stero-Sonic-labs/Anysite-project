@@ -925,6 +925,9 @@ document.addEventListener('DOMContentLoaded', function() {
               modal.querySelector('.post-content').textContent = 'Loading post content...';
               modal.classList.remove('hidden');
               
+              // Set up event delegation for comment interactions now that modal is open
+              attachCommentEventListeners();
+              
                                                    // Set current post ID for comment functionality
                    currentPostId = postId;
                    
@@ -1033,7 +1036,7 @@ document.addEventListener('DOMContentLoaded', function() {
         console.log('=== TESTING EVENT DELEGATION ===');
         const commentsList = document.getElementById('commentsList');
         console.log('Comments list element:', commentsList);
-        console.log('Event listeners attached:', eventListenersAttached);
+        console.log('Event delegation setup flag:', commentsList ? commentsList.hasAttribute('data-event-delegation-setup') : 'No commentsList');
         
         // Simulate a click event
         if (commentsList) {
@@ -1045,6 +1048,180 @@ document.addEventListener('DOMContentLoaded', function() {
                 console.log('No reply button found in comments list');
             }
         }
+    };
+    
+    // Test function to manually set up event delegation
+    window.setupEventDelegation = function() {
+        console.log('=== MANUALLY SETTING UP EVENT DELEGATION ===');
+        attachCommentEventListeners();
+    };
+    
+    // Test function to add basic click listeners to reply buttons
+    window.testReplyButtons = function() {
+        console.log('=== TESTING REPLY BUTTONS ===');
+        const replyButtons = document.querySelectorAll('.reply-to-comment');
+        console.log('Found reply buttons:', replyButtons.length);
+        
+        replyButtons.forEach((btn, index) => {
+            console.log(`Reply button ${index}:`, btn);
+            btn.addEventListener('click', function(e) {
+                console.log('Direct click on reply button!', e.target);
+                e.preventDefault();
+                e.stopPropagation();
+                
+                // Try to show the reply form manually
+                const commentId = this.dataset.commentId;
+                const commentElement = this.closest('[data-comment-id]');
+                const replyForm = commentElement ? commentElement.querySelector('.reply-form') : null;
+                
+                console.log('Comment ID:', commentId);
+                console.log('Comment element:', commentElement);
+                console.log('Reply form:', replyForm);
+                
+                if (replyForm) {
+                    replyForm.classList.remove('hidden');
+                    console.log('Reply form should now be visible');
+                }
+            });
+        });
+    };
+    
+    // Simple test function to check if anything is working
+    window.debugReply = function() {
+        console.log('=== DEBUGGING REPLY FUNCTIONALITY ===');
+        alert('Debug function called! Check console for details.');
+        
+        // Check if commentsList exists
+        const commentsList = document.getElementById('commentsList');
+        console.log('Comments list:', commentsList);
+        
+        // Check if there are any reply buttons
+        const replyButtons = document.querySelectorAll('.reply-to-comment');
+        console.log('Reply buttons found:', replyButtons.length);
+        
+        // Check if there are any reply forms
+        const replyForms = document.querySelectorAll('.reply-form');
+        console.log('Reply forms found:', replyForms.length);
+        
+        // Check event delegation setup
+        if (commentsList) {
+            console.log('Event delegation setup:', commentsList.hasAttribute('data-event-delegation-setup'));
+        }
+        
+        // Try to manually show first reply form
+        if (replyForms.length > 0) {
+            console.log('Manually showing first reply form...');
+            replyForms[0].classList.remove('hidden');
+            console.log('First reply form classes:', replyForms[0].className);
+        }
+        
+        // Try to manually click first reply button
+        if (replyButtons.length > 0) {
+            console.log('Manually clicking first reply button...');
+            replyButtons[0].click();
+        }
+    };
+    
+    // Simple test to verify JavaScript is working
+    window.testJS = function() {
+        alert('JavaScript is working!');
+        console.log('JavaScript test successful');
+    };
+    
+    // Manual function to add reply button listeners
+    window.addReplyListeners = function() {
+        console.log('Manually adding reply button listeners...');
+        addReplyButtonListeners();
+    };
+    
+    // Simple global function to show reply form
+    window.showReplyForm = function(commentId) {
+        console.log('showReplyForm called with commentId:', commentId);
+        
+        // Hide all reply forms first
+        document.querySelectorAll('.reply-form').forEach(form => {
+            form.classList.add('hidden');
+        });
+        
+        // Find and show the specific reply form
+        const replyForm = document.querySelector(`.reply-form[data-comment-id="${commentId}"]`);
+        if (replyForm) {
+            replyForm.classList.remove('hidden');
+            console.log('Reply form shown for comment:', commentId);
+            
+            // Focus on the textarea
+            const textarea = replyForm.querySelector('.reply-textarea');
+            if (textarea) {
+                textarea.focus();
+            }
+        } else {
+            console.error('Reply form not found for comment:', commentId);
+        }
+    };
+    
+    // Function to hide reply form
+    window.hideReplyForm = function(commentId) {
+        console.log('hideReplyForm called with commentId:', commentId);
+        const replyForm = document.querySelector(`.reply-form[data-comment-id="${commentId}"]`);
+        if (replyForm) {
+            replyForm.classList.add('hidden');
+            // Clear the textarea
+            const textarea = replyForm.querySelector('.reply-textarea');
+            if (textarea) {
+                textarea.value = '';
+            }
+        }
+    };
+    
+    // Function to post reply
+    window.postReply = function(commentId) {
+        console.log('postReply called with commentId:', commentId);
+        const replyForm = document.querySelector(`.reply-form[data-comment-id="${commentId}"]`);
+        if (!replyForm) {
+            console.error('Reply form not found');
+            return;
+        }
+        
+        const textarea = replyForm.querySelector('.reply-textarea');
+        const replyText = textarea ? textarea.value.trim() : '';
+        
+        if (!replyText) {
+            return;
+        }
+        
+        if (!currentPostId) {
+            return;
+        }
+        
+        // Make API call to post reply
+        fetch(`/api/reply/comment/${commentId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                content: replyText
+            })
+        })
+        .then(response => {
+            if (response.redirected) {
+                return null;
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data && data.success) {
+                // Clear form and hide it
+                textarea.value = '';
+                replyForm.classList.add('hidden');
+                
+                // Reload comments to show the new reply
+                loadComments(currentPostId);
+            }
+        })
+        .catch(error => {
+            console.error('Error posting reply:', error);
+        });
     };
     
     
@@ -1159,7 +1336,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 </svg>
                                 <span class="like-count">${comment.likes || 0}</span>
                             </button>
-                            <button class="reply-to-comment text-xs text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" data-comment-id="${comment.id}">
+                            <button class="reply-to-comment text-xs text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" data-comment-id="${comment.id}" onclick="showReplyForm(${comment.id})">
                                 Reply
                             </button>
                         </div>
@@ -1173,10 +1350,10 @@ document.addEventListener('DOMContentLoaded', function() {
                                     rows="3"
                                 ></textarea>
                                 <div class="mt-2 flex justify-end space-x-2">
-                                    <button class="cancel-reply px-3 py-1 text-xs text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors">
+                                    <button class="cancel-reply px-3 py-1 text-xs text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors" onclick="hideReplyForm(${comment.id})">
                                         Cancel
                                     </button>
-                                    <button class="post-reply px-3 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700 transition-colors" data-comment-id="${comment.id}">
+                                    <button class="post-reply px-3 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700 transition-colors" data-comment-id="${comment.id}" onclick="postReply(${comment.id})">
                                         Post Reply
                                     </button>
                                 </div>
@@ -1220,12 +1397,67 @@ document.addEventListener('DOMContentLoaded', function() {
         console.log('Reply buttons in DOM after HTML set:', document.querySelectorAll('.reply-to-comment').length);
         console.log('Reply forms in DOM after HTML set:', document.querySelectorAll('.reply-form').length);
         
-        // Attach event listeners to new comment elements
-        attachCommentEventListeners();
+        // Add simple click listeners to reply buttons
+        addReplyButtonListeners();
     }
 
-    // Global flag to ensure event listeners are only attached once
-    let eventListenersAttached = false;
+    // Simple function to add click listeners to reply buttons
+    function addReplyButtonListeners() {
+        console.log('Adding reply button listeners...');
+        const replyButtons = document.querySelectorAll('.reply-to-comment');
+        console.log('Found reply buttons:', replyButtons.length);
+        
+        replyButtons.forEach((button, index) => {
+            // Remove any existing listeners to avoid duplicates
+            button.replaceWith(button.cloneNode(true));
+        });
+        
+        // Re-select buttons after cloning
+        const newReplyButtons = document.querySelectorAll('.reply-to-comment');
+        
+        newReplyButtons.forEach((button, index) => {
+            console.log(`Adding listener to reply button ${index}`);
+            button.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                console.log('Reply button clicked!');
+                
+                // Find the comment element
+                const commentElement = this.closest('[data-comment-id]');
+                if (!commentElement) {
+                    console.error('Could not find comment element');
+                    return;
+                }
+                
+                // Find the reply form
+                const replyForm = commentElement.querySelector('.reply-form');
+                if (!replyForm) {
+                    console.error('Could not find reply form');
+                    return;
+                }
+                
+                // Hide all other reply forms
+                document.querySelectorAll('.reply-form').forEach(form => {
+                    if (form !== replyForm) {
+                        form.classList.add('hidden');
+                    }
+                });
+                
+                // Show this reply form
+                replyForm.classList.remove('hidden');
+                console.log('Reply form should now be visible');
+                
+                // Focus on the textarea
+                const textarea = replyForm.querySelector('.reply-textarea');
+                if (textarea) {
+                    textarea.focus();
+                }
+            });
+        });
+        
+        console.log('Reply button listeners added successfully');
+    }
 
     // Function to attach event listeners to comment elements
     function attachCommentEventListeners() {
@@ -1233,15 +1465,15 @@ document.addEventListener('DOMContentLoaded', function() {
         console.log('Reply buttons found:', document.querySelectorAll('.reply-to-comment').length);
         console.log('Reply forms found:', document.querySelectorAll('.reply-form').length);
         
-        // Only attach event delegation once
-        if (eventListenersAttached) {
-            console.log('Event listeners already attached, skipping...');
-            return;
-        }
-        
         const commentsList = document.getElementById('commentsList');
         if (!commentsList) {
             console.error('Comments list container not found');
+            return;
+        }
+        
+        // Only set up event delegation once per commentsList element
+        if (commentsList.hasAttribute('data-event-delegation-setup')) {
+            console.log('Event delegation already set up for this comments list, skipping...');
             return;
         }
         
@@ -1432,7 +1664,8 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
         
-        eventListenersAttached = true;
+        // Mark this commentsList as having event delegation set up
+        commentsList.setAttribute('data-event-delegation-setup', 'true');
         console.log('Event delegation setup complete');
 
         // Reply like functionality
@@ -1694,6 +1927,9 @@ document.addEventListener('DOMContentLoaded', function() {
                    modal.querySelector('.post-content').textContent = 'Loading post content...';
                    modal.classList.remove('hidden');
                    
+                   // Set up event delegation for comment interactions now that modal is open
+                   attachCommentEventListeners();
+                   
                    // Set current post ID for comment functionality
                    currentPostId = postId;
                    
@@ -1925,6 +2161,9 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
     }
+    
+    // Event delegation will be set up when the post modal is opened
+    // since the commentsList element is inside the modal
 });
 </script>
 {% endblock %}
