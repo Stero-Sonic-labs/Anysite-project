@@ -858,27 +858,69 @@ def ai_agent():
 @app.route('/api/agent/chat', methods=['POST'])
 def agent_chat():
     data = request.get_json()
-    user_input = data.get('message', '').lower()
+    user_input = (data.get('message') or '').strip()
+    user_q = user_input.lower()
     
-    # Simple keyword matching for tool recommendations
-    if any(word in user_input for word in ['write', 'content', 'blog']):
-        tools = Tool.query.filter(Tool.category == 'Writing').limit(3).all()
-        response = "Perfect! For content creation and writing, I recommend these powerful AI tools:"
-    elif any(word in user_input for word in ['image', 'design', 'art']):
-        tools = Tool.query.filter(Tool.category == 'Design').limit(3).all()
-        response = "Great choice! For image generation and design work, these tools will help you create stunning visuals:"
-    elif any(word in user_input for word in ['code', 'programming', 'develop']):
-        tools = Tool.query.filter(Tool.category == 'Coding').limit(3).all()
-        response = "Excellent! For coding and development tasks, these AI assistants will boost your productivity:"
-    elif any(word in user_input for word in ['marketing', 'social', 'ads']):
-        tools = Tool.query.filter(Tool.category == 'Marketing').limit(3).all()
-        response = "Smart thinking! For marketing and promotional content, these tools will help you reach your audience:"
-    elif any(word in user_input for word in ['research', 'information', 'learn']):
-        tools = Tool.query.filter(Tool.category == 'Research').limit(3).all()
-        response = "Perfect for research! These tools will help you gather and analyze information efficiently:"
+    # Candidate set: try category hint → otherwise all
+    candidates = Tool.query
+    category_hint = None
+    if any(word in user_q for word in ['write', 'content', 'blog', 'copy']):
+        category_hint = 'Writing'
+    elif any(word in user_q for word in ['image', 'design', 'art', 'graphic']):
+        category_hint = 'Design'
+    elif any(word in user_q for word in ['code', 'programming', 'develop', 'developer']):
+        category_hint = 'Coding'
+    elif any(word in user_q for word in ['marketing', 'social', 'ads', 'campaign']):
+        category_hint = 'Marketing'
+    elif any(word in user_q for word in ['research', 'information', 'learn', 'analy']):
+        category_hint = 'Research'
+    if category_hint:
+        candidates = candidates.filter(Tool.category == category_hint)
+    candidates = candidates.all()
+
+    # Hybrid scoring: text match + tag overlap + rating/reviews + category boost
+    def score_tool(tool: Tool) -> float:
+        q = user_q
+        text = f"{tool.name} {tool.short_description} {tool.description} {tool.category}".lower()
+        tags = []
+        try:
+            tags = json.loads(tool.tags) if tool.tags else []
+        except Exception:
+            tags = []
+        # Text score
+        text_score = 0
+        if q:
+            for term in q.split():
+                if term and term in text:
+                    text_score += 12
+        # Tag overlap
+        tag_score = 0
+        for t in tags:
+            t_low = str(t).lower()
+            if t_low and t_low in q:
+                tag_score += 10
+        # Popularity
+        rating_score = (tool.rating or 0) * 6
+        reviews_score = min(tool.review_count or 0, 500) / 10.0  # cap influence
+        # Category boost if hinted
+        category_score = 8 if category_hint and tool.category == category_hint else 0
+        return text_score + tag_score + rating_score + reviews_score + category_score
+
+    ranked = sorted(candidates, key=score_tool, reverse=True)
+    tools = ranked[:3] if ranked else Tool.query.order_by(Tool.review_count.desc(), Tool.rating.desc()).limit(3).all()
+    
+    if category_hint == 'Writing':
+        response = "For content creation and writing, here are strong fits:"
+    elif category_hint == 'Design':
+        response = "For image generation and design work, consider these:"
+    elif category_hint == 'Coding':
+        response = "For coding and development tasks, these are great:"
+    elif category_hint == 'Marketing':
+        response = "For marketing and promotion, these tools stand out:"
+    elif category_hint == 'Research':
+        response = "For research and analysis, try these:"
     else:
-        tools = Tool.query.limit(3).all()
-        response = "Based on your needs, here are some versatile AI tools that can help with various tasks:"
+        response = "Here are top matches based on your request:"
     
     return jsonify({
         'response': response,
