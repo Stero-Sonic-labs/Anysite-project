@@ -951,24 +951,41 @@ def community():
     try:
         tab = request.args.get('tab', 'posts')
         sort_by = request.args.get('sort', 'popular')
+        search = request.args.get('search', '')
+        filter_type = request.args.get('filter', 'all')  # all, my_posts
         
         if tab == 'posts':
             posts = Post.query
+            
+            # Handle filter types
+            if filter_type == 'my_posts' and current_user.is_authenticated:
+                # Show only posts by the current user
+                posts = posts.filter(Post.author_id == current_user.id)
+            
+            # Handle search
+            if search:
+                posts = posts.filter(
+                    (Post.title.contains(search)) |
+                    (Post.content.contains(search))
+                )
+            
+            # Handle sorting
             if sort_by == 'popular':
                 posts = posts.order_by(Post.upvotes.desc())
             elif sort_by == 'recent':
                 posts = posts.order_by(Post.created_at.desc())
             elif sort_by == 'discussed':
                 posts = posts.order_by(Post.comments.desc())
+            
             posts = posts.all()
         else:
             posts = []
         
         users = User.query.order_by(User.points.desc()).limit(10).all()
         
-        return render_template('community.html', posts=posts, users=users, active_tab=tab, sort_by=sort_by)
+        return render_template('community.html', posts=posts, users=users, active_tab=tab, sort_by=sort_by, search=search, filter_type=filter_type)
     except Exception as e:
-        return render_template('community.html', posts=[], users=[], active_tab='posts', sort_by='popular')
+        return render_template('community.html', posts=[], users=[], active_tab='posts', sort_by='popular', search='', filter_type='all')
 
 @app.route('/dashboard')
 @login_required
@@ -1632,6 +1649,62 @@ def delete_prompt(prompt_id):
     return jsonify({
         'success': True,
         'message': 'Prompt deleted successfully!'
+    })
+
+@app.route('/api/edit/post/<int:post_id>', methods=['PUT'])
+@login_required
+def edit_post(post_id):
+    post = Post.query.get_or_404(post_id)
+    
+    # Check if user owns this post
+    if post.author_id != current_user.id:
+        return jsonify({
+            'success': False,
+            'message': 'You can only edit your own posts'
+        }), 403
+    
+    data = request.get_json()
+    
+    # Validate required fields
+    title = data.get('title', '').strip()
+    content = data.get('content', '').strip()
+    
+    if not all([title, content]):
+        return jsonify({
+            'success': False,
+            'message': 'Title and content are required'
+        }), 400
+    
+    # Update post
+    post.title = title
+    post.content = content
+    
+    db.session.commit()
+    
+    return jsonify({
+        'success': True,
+        'message': 'Post updated successfully!'
+    })
+
+@app.route('/api/delete/post/<int:post_id>', methods=['DELETE'])
+@login_required
+def delete_post(post_id):
+    post = Post.query.get_or_404(post_id)
+    
+    # Check if user owns this post
+    if post.author_id != current_user.id:
+        return jsonify({
+            'success': False,
+            'message': 'You can only delete your own posts'
+        }), 403
+    
+    # Delete the post
+    db.session.delete(post)
+    db.session.commit()
+    
+    return jsonify({
+        'success': True,
+        'message': 'Post deleted successfully!'
     })
 
 @app.route('/api/upload/prompt', methods=['POST'])
