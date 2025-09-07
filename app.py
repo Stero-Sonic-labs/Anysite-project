@@ -144,6 +144,18 @@ def from_json(value):
             return []
     return value if value else []
 
+from urllib.parse import urlparse
+
+@app.template_filter('domain_from_url')
+def domain_from_url(url):
+    try:
+        d = urlparse(url).netloc or (url or '')
+        if d.startswith('www.'):
+            d = d[4:]
+        return d
+    except Exception:
+        return (url or '')
+
 @app.template_filter('format_number')
 def format_number(value):
     if value is None:
@@ -2651,6 +2663,8 @@ if __name__ == '__main__':
             # Don't block app startup if migration check fails
             print(f"Migration warning: {e}")
             pass
+
+        
         
         # Initialize with sample data if database is empty
         if not Tool.query.first():

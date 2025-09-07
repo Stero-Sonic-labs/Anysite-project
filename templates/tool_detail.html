@@ -84,7 +84,11 @@
             <!-- Tool Info -->
             <div class="lg:col-span-2">
                 <div class="flex items-start space-x-4">
-                    <div class="text-6xl">{{ tool.logo }}</div>
+                    <div>
+                        <img src="https://www.google.com/s2/favicons?sz=64&domain={{ tool.website|domain_from_url }}"
+                             onerror="this.onerror=null;this.src='https://icon.horse/icon/{{ tool.website|domain_from_url }}'"
+                             alt="{{ tool.name }} logo" class="w-12 h-12 object-contain" loading="lazy">
+                    </div>
                     <div class="flex-1">
                         <h1 class="text-4xl font-bold text-gray-900 dark:text-white mb-2">{{ tool.name }}</h1>
                         <p class="text-xl text-gray-600 dark:text-gray-300 mb-4">{{ tool.short_description }}</p>
@@ -223,7 +227,11 @@
                         {% if similar_tools %}
                             {% for s in similar_tools %}
                             <a href="{{ url_for('tool_detail', tool_id=s.id) }}" class="flex items-center space-x-3 p-3 bg-white dark:bg-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors">
-                                <div class="text-2xl">{{ s.logo }}</div>
+                                <div>
+                                    <img src="https://www.google.com/s2/favicons?sz=64&domain={{ s.website|domain_from_url }}"
+                                         onerror="this.onerror=null;this.src='https://icon.horse/icon/{{ s.website|domain_from_url }}'"
+                                         alt="{{ s.name }} logo" class="w-8 h-8 object-contain" loading="lazy">
+                                </div>
                                 <div class="flex-1 min-w-0">
                                     <h4 class="font-medium text-gray-900 dark:text-white truncate">{{ s.name }}</h4>
                                     <p class="text-sm text-gray-500 dark:text-gray-400 truncate">{{ s.category }} • {{ '%.1f'|format(s.rating or 0) }}/5</p>

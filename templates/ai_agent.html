@@ -343,7 +343,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     <h4 class="font-semibold text-gray-800 dark:text-gray-200">Recommended Tools:</h4>
                     ${tools.map(tool => `
                         <div class="flex items-center space-x-3 p-3 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
-                            <div class="text-2xl">${tool.logo}</div>
+                            <div>
+                                ${(() => { const d=(tool.website||'').replace(/^https?:\/\/(www\.)?/,'').split('/')[0]; return d ? `<img src=\"https://www.google.com/s2/favicons?sz=64&domain=${d}\" onerror=\"this.onerror=null;this.src='https://icon.horse/icon/${d}'\" alt=\"${tool.name} logo\" class=\"w-8 h-8 object-contain\" loading=\"lazy\">` : `<span class=\\"text-2xl\\">${tool.logo}</span>`; })()}
+                            </div>
                             <div class="flex-1">
                                 <h5 class="font-medium text-gray-900 dark:text-white">${tool.name}</h5>
                                 <p class="text-sm text-gray-600 dark:text-gray-300">${tool.short_description}</p>

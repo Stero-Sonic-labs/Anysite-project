@@ -170,7 +170,11 @@
                 <!-- Tool Header -->
                 <div class="flex items-start justify-between mb-4">
                     <div class="flex items-center space-x-3">
-                        <div class="text-3xl">{{ tool.logo }}</div>
+                        <div>
+                            <img src="https://www.google.com/s2/favicons?sz=64&domain={{ tool.website|domain_from_url }}"
+                                 onerror="this.onerror=null;this.src='https://icon.horse/icon/{{ tool.website|domain_from_url }}'"
+                                 alt="{{ tool.name }} logo" class="w-10 h-10 object-contain" loading="lazy">
+                        </div>
                         <div>
                             <h3 class="text-lg font-semibold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                                 {{ tool.name }}

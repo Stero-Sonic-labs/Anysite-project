@@ -220,7 +220,11 @@
                                 <div class="tool-card bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden shadow-sm hover:shadow-md transition-all duration-300">
                                     <div class="p-5">
                                         <div class="flex items-center">
-                                            <div class="flex-shrink-0 text-3xl">{{ tool.logo }}</div>
+                                            <div class="flex-shrink-0">
+                                                <img src="https://www.google.com/s2/favicons?sz=64&domain={{ tool.website|domain_from_url }}"
+                                                     onerror="this.onerror=null;this.src='https://icon.horse/icon/{{ tool.website|domain_from_url }}'"
+                                                     alt="{{ tool.name }} logo" class="w-10 h-10 object-contain" loading="lazy">
+                                            </div>
                                             <div class="ml-4">
                                                 <h3 class="text-lg font-medium text-gray-900 dark:text-white">{{ tool.name }}</h3>
                                                 <p class="text-sm text-gray-500 dark:text-gray-400">{{ tool.provider or '—' }}</p>
@@ -274,7 +278,11 @@
                 <div class="flex-shrink-0 w-80 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-6 hover:shadow-lg transition-all duration-200 hover:border-blue-200 dark:hover:border-blue-500">
                     <div class="flex items-start justify-between mb-4">
                         <div class="flex items-center space-x-3">
-                            <div class="text-3xl">{{ tool.logo }}</div>
+                            <div>
+                                <img src="https://www.google.com/s2/favicons?sz=64&domain={{ tool.website|domain_from_url }}"
+                                     onerror="this.onerror=null;this.src='https://icon.horse/icon/{{ tool.website|domain_from_url }}'"
+                                     alt="{{ tool.name }} logo" class="w-10 h-10 object-contain" loading="lazy">
+                            </div>
                             <div>
                                 <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ tool.name }}</h3>
                                 <span class="inline-block px-2 py-1 rounded-full text-xs font-medium {% if tool.pricing == 'Free' %}text-green-600 bg-green-50{% elif tool.pricing == 'Freemium' %}text-blue-600 bg-blue-50{% else %}text-purple-600 bg-purple-50{% endif %}">{{ tool.pricing }}</span>

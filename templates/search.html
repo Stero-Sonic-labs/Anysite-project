@@ -119,7 +119,11 @@
                     {% for tool in results.tools %}
                     <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6 hover:shadow-lg transition-shadow">
                         <div class="flex items-start justify-between mb-4">
-                            <div class="text-3xl">{{ tool.logo }}</div>
+                            <div>
+                                <img src="https://www.google.com/s2/favicons?sz=64&domain={{ tool.website|domain_from_url }}"
+                                     onerror="this.onerror=null;this.src='https://icon.horse/icon/{{ tool.website|domain_from_url }}'"
+                                     alt="{{ tool.name }} logo" class="w-10 h-10 object-contain" loading="lazy">
+                            </div>
                             <div class="flex items-center space-x-1">
                                 <span class="text-yellow-400">★</span>
                                 <span class="text-sm text-gray-600 dark:text-gray-400">{{ "%.1f"|format(tool.rating) }}</span>
