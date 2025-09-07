@@ -1692,34 +1692,59 @@ def get_recommendations():
 
 @app.route('/api/leaderboard')
 def get_leaderboard():
-    # In a real app, this would fetch from database
-    leaderboard = [
-        {
-            'id': 1,
-            'username': 'AI_Enthusiast',
-            'avatar': '👨‍💻',
-            'points': 2847,
-            'level': 15,
-            'badges': ['Top Contributor', 'Quality Master']
-        },
-        {
-            'id': 2,
-            'username': 'Tech_Guru',
-            'avatar': '👩‍💼',
-            'points': 2156,
-            'level': 12,
-            'badges': ['Innovator', 'Early Adopter']
-        },
-        {
-            'id': 3,
-            'username': 'Prompt_Master',
-            'avatar': '🧙‍♂️',
-            'points': 1892,
-            'level': 10,
-            'badges': ['Quality Master']
-        }
-    ]
-    return jsonify(leaderboard)
+    """Get full leaderboard with pagination"""
+    try:
+        page = request.args.get('page', 1, type=int)
+        per_page = request.args.get('per_page', 50, type=int)
+        
+        # Get all users ordered by points
+        users_query = User.query.order_by(User.points.desc())
+        pagination = users_query.paginate(page=page, per_page=per_page, error_out=False)
+        users = pagination.items
+        
+        leaderboard = []
+        for i, user in enumerate(users):
+            # Calculate rank (considering pagination)
+            rank = (page - 1) * per_page + i + 1
+            
+            # Get user badges
+            badges = user.get_badges() if hasattr(user, 'get_badges') else []
+            
+            # Get user stats
+            posts_count = Post.query.filter_by(author_id=user.id).count()
+            prompts_count = Prompt.query.filter_by(author_id=user.id).count()
+            
+            leaderboard.append({
+                'id': user.id,
+                'username': user.username,
+                'avatar': user.avatar or '👤',
+                'points': user.points or 0,
+                'level': user.level or 1,
+                'badges': badges,
+                'rank': rank,
+                'posts_count': posts_count,
+                'prompts_count': prompts_count,
+                'joined_date': user.created_at.strftime('%B %Y') if hasattr(user, 'created_at') else 'Unknown'
+            })
+        
+        return jsonify({
+            'success': True,
+            'leaderboard': leaderboard,
+            'pagination': {
+                'page': page,
+                'per_page': per_page,
+                'total': pagination.total,
+                'pages': pagination.pages,
+                'has_next': pagination.has_next,
+                'has_prev': pagination.has_prev
+            }
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e),
+            'leaderboard': []
+        }), 500
 
 @app.route('/api/notifications')
 @login_required
