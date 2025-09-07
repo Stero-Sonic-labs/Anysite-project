@@ -10,22 +10,27 @@ from typing import List, Tuple
 import time
 from pathlib import Path
 from datetime import datetime
+from authlib.integrations.flask_client import OAuth
 
-
-
-
-
-
-
-
-
-
+# Load environment variables from .env file if it exists
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+    print("✅ Loaded environment variables from .env file")
+except ImportError:
+    print("💡 Install python-dotenv to load .env files: pip install python-dotenv")
+except Exception as e:
+    print(f"⚠️  Could not load .env file: {e}")
 
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'your-secret-key-here'
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///ai_tools_hub.db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+# Google OAuth Configuration
+app.config['GOOGLE_CLIENT_ID'] = os.environ.get('GOOGLE_CLIENT_ID', 'your-google-client-id-here')
+app.config['GOOGLE_CLIENT_SECRET'] = os.environ.get('GOOGLE_CLIENT_SECRET', 'your-google-client-secret-here')
 
 # Performance and SEO optimizations
 from flask_compress import Compress
@@ -50,6 +55,28 @@ db.init_app(app)
 login_manager = LoginManager()
 login_manager.init_app(app)
 login_manager.login_view = 'login'
+
+# Initialize OAuth
+oauth = OAuth(app)
+
+# Check if Google OAuth credentials are configured
+if app.config['GOOGLE_CLIENT_ID'] and app.config['GOOGLE_CLIENT_SECRET'] and \
+   app.config['GOOGLE_CLIENT_ID'] != 'your-google-client-id-here' and \
+   app.config['GOOGLE_CLIENT_SECRET'] != 'your-google-client-secret-here':
+    
+    google = oauth.register(
+        name='google',
+        client_id=app.config['GOOGLE_CLIENT_ID'],
+        client_secret=app.config['GOOGLE_CLIENT_SECRET'],
+        server_metadata_url='https://accounts.google.com/.well-known/openid-configuration',
+        client_kwargs={
+            'scope': 'openid email profile'
+        }
+    )
+    print("✅ Google OAuth configured successfully")
+else:
+    print("⚠️  Google OAuth not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET environment variables.")
+    google = None
 
 # Helper functions for user actions
 def record_activity(user_id, activity_type, points_earned, description):
@@ -1373,6 +1400,93 @@ def logout():
     logout_user()
     return redirect(url_for('home'))
 
+# Google OAuth Routes
+@app.route('/login/google')
+def google_login():
+    """Initiate Google OAuth login"""
+    if not google:
+        return render_template('login.html', error='Google OAuth is not configured. Please contact the administrator.')
+    
+    try:
+        redirect_uri = url_for('google_callback', _external=True)
+        return google.authorize_redirect(redirect_uri)
+    except Exception as e:
+        print(f"Google OAuth error: {e}")
+        return render_template('login.html', error='Google OAuth service is currently unavailable. Please try again later.')
+
+@app.route('/callback/google')
+def google_callback():
+    """Handle Google OAuth callback"""
+    if not google:
+        return render_template('login.html', error='Google OAuth is not configured. Please contact the administrator.')
+    
+    try:
+        # Get the authorization code from the callback
+        token = google.authorize_access_token()
+        
+        # Get user info from Google
+        user_info = token.get('userinfo')
+        if not user_info:
+            return render_template('login.html', error='Failed to get user information from Google')
+        
+        # Extract user data
+        google_id = user_info.get('sub')
+        email = user_info.get('email')
+        name = user_info.get('name')
+        picture = user_info.get('picture')
+        
+        if not google_id or not email:
+            return render_template('login.html', error='Invalid user information from Google')
+        
+        # Check if user already exists with this Google ID
+        user = User.query.filter_by(google_id=google_id).first()
+        
+        if not user:
+            # Check if user exists with this email (for linking accounts)
+            existing_user = User.query.filter_by(email=email).first()
+            if existing_user:
+                # Link Google account to existing user
+                existing_user.google_id = google_id
+                if not existing_user.password_hash:  # If no password set, make it OAuth-only
+                    existing_user.password_hash = None
+                db.session.commit()
+                user = existing_user
+            else:
+                # Create new user
+                # Generate username from email or name
+                username = email.split('@')[0]
+                # Ensure username is unique
+                original_username = username
+                counter = 1
+                while User.query.filter_by(username=username).first():
+                    username = f"{original_username}{counter}"
+                    counter += 1
+                
+                user = User(
+                    username=username,
+                    email=email,
+                    google_id=google_id,
+                    password_hash=None,  # OAuth users don't need password
+                    avatar='👤'  # Default avatar, could be updated with Google profile picture
+                )
+                db.session.add(user)
+                db.session.commit()
+                
+                # Record welcome activity
+                record_activity(user.id, 'account_created', 10, 'Welcome! Account created with Google')
+        
+        # Log the user in
+        login_user(user)
+        
+        # Record login activity
+        record_activity(user.id, 'login', 1, 'Logged in with Google')
+        
+        return redirect(url_for('dashboard'))
+        
+    except Exception as e:
+        print(f"Google OAuth error: {e}")
+        return render_template('login.html', error='Authentication failed. Please try again.')
+
 # API Routes
 @app.route('/api/tools')
 def api_tools():
@@ -2520,6 +2634,20 @@ if __name__ == '__main__':
                 db.session.commit()
         except Exception as e:
             # Don't block app startup if migration check fails
+            pass
+        
+        # Lightweight migration: ensure 'google_id' column exists on 'user' table
+        try:
+            result = db.session.execute(text("PRAGMA table_info(user)"))
+            columns = [row[1] for row in result.fetchall()]
+            if 'google_id' not in columns:
+                # SQLite doesn't support adding UNIQUE columns directly, so we add it without UNIQUE first
+                db.session.execute(text("ALTER TABLE user ADD COLUMN google_id VARCHAR(50)"))
+                db.session.commit()
+                print("✅ Added google_id column to user table")
+        except Exception as e:
+            # Don't block app startup if migration check fails
+            print(f"Migration warning: {e}")
             pass
         
         # Initialize with sample data if database is empty
