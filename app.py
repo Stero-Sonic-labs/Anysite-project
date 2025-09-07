@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, jsonify, redirect, url_for, session
+from flask import Flask, render_template, request, jsonify, redirect, url_for, session, send_from_directory
 from sqlalchemy import text
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -9,6 +9,7 @@ import math
 from typing import List, Tuple
 import time
 from pathlib import Path
+from datetime import datetime
 
 
 
@@ -25,6 +26,25 @@ app = Flask(__name__)
 app.config['SECRET_KEY'] = 'your-secret-key-here'
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///ai_tools_hub.db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+# Performance and SEO optimizations
+from flask_compress import Compress
+Compress(app)
+
+# Add security headers
+@app.after_request
+def after_request(response):
+    # Security headers
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'DENY'
+    response.headers['X-XSS-Protection'] = '1; mode=block'
+    response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    
+    # Cache control for static assets
+    if request.endpoint == 'static':
+        response.headers['Cache-Control'] = 'public, max-age=31536000'  # 1 year
+    
+    return response
 
 db.init_app(app)
 login_manager = LoginManager()
@@ -120,6 +140,90 @@ def safe_slice(value, start, end=None):
 @login_manager.user_loader
 def load_user(user_id):
     return User.query.get(int(user_id))
+
+# SEO Routes
+@app.route('/robots.txt')
+def robots_txt():
+    return send_from_directory(app.static_folder, 'robots.txt')
+
+@app.route('/sitemap.xml')
+def sitemap():
+    """Generate XML sitemap for search engines"""
+    try:
+        # Get all tools
+        tools = Tool.query.all()
+        # Get all prompts
+        prompts = Prompt.query.all()
+        # Get all posts
+        posts = Post.query.all()
+        
+        # Generate sitemap XML
+        sitemap_xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
+        sitemap_xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        
+        # Homepage
+        sitemap_xml += '  <url>\n'
+        sitemap_xml += f'    <loc>{request.url_root}</loc>\n'
+        sitemap_xml += '    <lastmod>' + datetime.utcnow().strftime('%Y-%m-%d') + '</lastmod>\n'
+        sitemap_xml += '    <changefreq>daily</changefreq>\n'
+        sitemap_xml += '    <priority>1.0</priority>\n'
+        sitemap_xml += '  </url>\n'
+        
+        # Main pages
+        main_pages = [
+            ('categories', 0.9, 'weekly'),
+            ('search', 0.8, 'weekly'),
+            ('prompts', 0.8, 'weekly'),
+            ('community', 0.8, 'weekly'),
+            ('ai_agent', 0.7, 'monthly')
+        ]
+        
+        for page, priority, changefreq in main_pages:
+            sitemap_xml += '  <url>\n'
+            sitemap_xml += f'    <loc>{request.url_root}{page}</loc>\n'
+            sitemap_xml += '    <lastmod>' + datetime.utcnow().strftime('%Y-%m-%d') + '</lastmod>\n'
+            sitemap_xml += f'    <changefreq>{changefreq}</changefreq>\n'
+            sitemap_xml += f'    <priority>{priority}</priority>\n'
+            sitemap_xml += '  </url>\n'
+        
+        # Tool pages
+        for tool in tools:
+            sitemap_xml += '  <url>\n'
+            sitemap_xml += f'    <loc>{request.url_root}tool/{tool.id}</loc>\n'
+            sitemap_xml += '    <lastmod>' + datetime.utcnow().strftime('%Y-%m-%d') + '</lastmod>\n'
+            sitemap_xml += '    <changefreq>weekly</changefreq>\n'
+            sitemap_xml += '    <priority>0.8</priority>\n'
+            sitemap_xml += '  </url>\n'
+        
+        # Prompt pages
+        for prompt in prompts:
+            sitemap_xml += '  <url>\n'
+            sitemap_xml += f'    <loc>{request.url_root}prompt/{prompt.id}</loc>\n'
+            sitemap_xml += '    <lastmod>' + prompt.created_at.strftime('%Y-%m-%d') + '</lastmod>\n'
+            sitemap_xml += '    <changefreq>monthly</changefreq>\n'
+            sitemap_xml += '    <priority>0.7</priority>\n'
+            sitemap_xml += '  </url>\n'
+        
+        # Post pages
+        for post in posts:
+            sitemap_xml += '  <url>\n'
+            sitemap_xml += f'    <loc>{request.url_root}post/{post.id}</loc>\n'
+            sitemap_xml += '    <lastmod>' + post.created_at.strftime('%Y-%m-%d') + '</lastmod>\n'
+            sitemap_xml += '    <changefreq>monthly</changefreq>\n'
+            sitemap_xml += '    <priority>0.6</priority>\n'
+            sitemap_xml += '  </url>\n'
+        
+        sitemap_xml += '</urlset>'
+        
+        response = app.response_class(
+            response=sitemap_xml,
+            status=200,
+            mimetype='application/xml'
+        )
+        return response
+        
+    except Exception as e:
+        return f"Error generating sitemap: {str(e)}", 500
 
 # Routes
 @app.route('/')

@@ -1,6 +1,44 @@
 {% extends "base.html" %}
 
-{% block title %}AI Tools Directory - Browse by Category{% endblock %}
+{% block title %}{% if search %}Search Results for "{{ search }}" - AI Tools Directory{% elif selected_category != 'All' %}{{ selected_category }} AI Tools - Browse by Category{% else %}AI Tools Directory - Browse by Category{% endif %}{% endblock %}
+
+{% block description %}{% if search %}Search results for "{{ search }}" in our AI tools directory. Find the best AI tools, prompts, and applications.{% elif selected_category != 'All' %}Browse {{ selected_category }} AI tools. Find the best {{ selected_category|lower }} tools, compare features, ratings, and pricing.{% else %}Browse our comprehensive directory of AI tools by category. Find productivity tools, AI writing assistants, image generators, coding tools, and more.{% endif %}{% endblock %}
+
+{% block keywords %}{% if search %}{{ search }}, AI tools search, artificial intelligence tools{% elif selected_category != 'All' %}{{ selected_category }} AI tools, {{ selected_category|lower }} software, AI applications{% else %}AI tools directory, artificial intelligence tools, productivity tools, AI software, machine learning tools{% endif %}{% endblock %}
+
+{% block structured_data %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "{% if search %}Search Results for {{ search }}{% elif selected_category != 'All' %}{{ selected_category }} AI Tools{% else %}AI Tools Directory{% endif %}",
+  "description": "{{ self.description() }}",
+  "url": "{{ request.url }}",
+  "mainEntity": {
+    "@type": "ItemList",
+    "name": "AI Tools",
+    "numberOfItems": {{ tools|length }},
+    "itemListElement": [
+      {% for tool in tools %}
+      {
+        "@type": "SoftwareApplication",
+        "position": {{ loop.index }},
+        "name": "{{ tool.name }}",
+        "description": "{{ tool.short_description }}",
+        "url": "{{ url_for('tool_detail', tool_id=tool.id, _external=True) }}",
+        "applicationCategory": "{{ tool.category }}",
+        "aggregateRating": {
+          "@type": "AggregateRating",
+          "ratingValue": "{{ tool.rating }}",
+          "ratingCount": "{{ tool.review_count }}"
+        }
+      }{% if not loop.last %},{% endif %}
+      {% endfor %}
+    ]
+  }
+}
+</script>
+{% endblock %}
 
 {% block content %}
 <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
