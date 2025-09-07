@@ -95,9 +95,15 @@
             <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-purple-100 dark:bg-purple-900/50 text-purple-800 dark:text-purple-200">AI-Powered Recommendations</span>
         </div>
         <div class="mt-10 flex flex-col sm:flex-row gap-4 justify-center">
+            {% if current_user.is_authenticated %}
             <a href="{{ url_for('ai_agent') }}" class="px-8 py-4 rounded-md text-white bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 shadow">
                 Explore AI Agent
             </a>
+            {% else %}
+            <a href="{{ url_for('login') }}" class="px-8 py-4 rounded-md text-white bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 shadow">
+                Sign In to Access AI Agent
+            </a>
+            {% endif %}
             <a href="{{ url_for('categories') }}" class="px-8 py-4 rounded-md border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-blue-400">
                 Browse Categories
             </a>
@@ -137,10 +143,17 @@
                     </button>
                 </span>
                 <span class="sm:ml-3">
+                    {% if current_user.is_authenticated %}
                     <a href="{{ url_for('ai_agent') }}" class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600">
                         <i class="fas fa-plus mr-2"></i>
                         Add Tool
                     </a>
+                    {% else %}
+                    <a href="{{ url_for('login') }}" class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600">
+                        <i class="fas fa-plus mr-2"></i>
+                        Sign In to Add Tool
+                    </a>
+                    {% endif %}
                 </span>
             </div>
         </div>

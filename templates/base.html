@@ -113,9 +113,11 @@
                     <a href="{{ url_for('search') }}" class="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors {% if request.endpoint == 'search' %}font-bold underline{% endif %}">
                         Search
                     </a>
+                    {% if current_user.is_authenticated %}
                     <a href="{{ url_for('ai_agent') }}" class="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors {% if request.endpoint == 'ai_agent' %}font-bold underline{% endif %}">
                         AI Agent
                     </a>
+                    {% endif %}
                     <a href="{{ url_for('prompts') }}" class="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors {% if request.endpoint == 'prompts' %}font-bold underline{% endif %}">
                         Prompts
                     </a>
@@ -177,9 +179,11 @@
                     <a href="{{ url_for('search') }}" class="block px-4 py-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" role="menuitem">
                         Search
                     </a>
+                    {% if current_user.is_authenticated %}
                     <a href="{{ url_for('ai_agent') }}" class="block px-4 py-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" role="menuitem">
                         AI Agent
                     </a>
+                    {% endif %}
                     <a href="{{ url_for('prompts') }}" class="block px-4 py-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors" role="menuitem">
                         Prompts
                     </a>
@@ -229,7 +233,9 @@
                         <li><a href="{{ url_for('categories') }}" class="hover:text-white transition-colors">Tools</a></li>
                         <li><a href="{{ url_for('prompts') }}" class="hover:text-white transition-colors">Prompts</a></li>
                         <li><a href="{{ url_for('community') }}" class="hover:text-white transition-colors">Community</a></li>
+                        {% if current_user.is_authenticated %}
                         <li><a href="{{ url_for('ai_agent') }}" class="hover:text-white transition-colors">AI Agent</a></li>
+                        {% endif %}
                     </ul>
                 </div>
                 <div>

@@ -998,10 +998,12 @@ def prompt_detail(prompt_id):
     return render_template('prompt_detail.html', prompt=prompt)
 
 @app.route('/agent')
+@login_required
 def ai_agent():
     return render_template('ai_agent.html')
 
 @app.route('/api/agent/chat', methods=['POST'])
+@login_required
 def agent_chat():
     data = request.get_json() or {}
     user_input = (data.get('message') or '').strip()
