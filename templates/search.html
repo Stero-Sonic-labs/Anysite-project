@@ -335,35 +335,50 @@ document.addEventListener('DOMContentLoaded', function() {
 
     let searchTimeout;
 
-    searchInput.addEventListener('input', function() {
-        const query = this.value.trim();
-        
-        clearTimeout(searchTimeout);
-        
+    // Track the last processed query to avoid duplicate searches
+    let lastProcessedQuery = '';
+    
+    function triggerSearch(query) {
         if (query.length < 2) {
             suggestionsContainer.classList.add('hidden');
             return;
         }
 
-        searchTimeout = setTimeout(() => {
-            fetch(`/api/search/suggestions?q=${encodeURIComponent(query)}`)
-                .then(response => response.json())
-                .then(suggestions => {
-                    if (suggestions.length > 0) {
-                        suggestionsContainer.innerHTML = suggestions.map(suggestion =>
-                            `<div class="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer border-b border-gray-200 dark:border-gray-600 last:border-b-0 search-suggestion" data-query="${suggestion.split(' - ')[0]}">
-                                <div class="text-sm text-gray-900 dark:text-white">${suggestion}</div>
-                            </div>`
-                        ).join('');
-                        suggestionsContainer.classList.remove('hidden');
-                    } else {
-                        suggestionsContainer.classList.add('hidden');
-                    }
-                })
-                .catch(() => {
+        // Avoid duplicate searches for the same query
+        if (query === lastProcessedQuery) {
+            return;
+        }
+        lastProcessedQuery = query;
+
+        fetch(`/api/search/suggestions?q=${encodeURIComponent(query)}`)
+            .then(response => response.json())
+            .then(suggestions => {
+                if (suggestions.length > 0) {
+                    suggestionsContainer.innerHTML = suggestions.map(suggestion =>
+                        `<div class="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer border-b border-gray-200 dark:border-gray-600 last:border-b-0 search-suggestion" data-query="${suggestion.split(' - ')[0]}">
+                            <div class="text-sm text-gray-900 dark:text-white">${suggestion}</div>
+                        </div>`
+                    ).join('');
+                    suggestionsContainer.classList.remove('hidden');
+                } else {
                     suggestionsContainer.classList.add('hidden');
-                });
-        }, 300);
+                }
+            })
+            .catch(() => {
+                suggestionsContainer.classList.add('hidden');
+            });
+    }
+
+    searchInput.addEventListener('input', function() {
+        const query = this.value.trim();
+        
+        // Only trigger search on space or when query ends with space
+        if (query.endsWith(' ') && query.length > 2) {
+            triggerSearch(query);
+        } else if (query.length < 2) {
+            suggestionsContainer.classList.add('hidden');
+            lastProcessedQuery = '';
+        }
     });
 
     // Handle suggestion clicks
@@ -387,6 +402,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 // Handle form submission
             searchInput.addEventListener('keypress', function(e) {
                 if (e.key === 'Enter') {
+                    const query = this.value.trim();
+                    if (query.length >= 2) {
+                        triggerSearch(query);
+                    }
                     suggestionsContainer.classList.add('hidden');
                 }
             });

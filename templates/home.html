@@ -475,13 +475,20 @@ const searchSuggestions = document.getElementById('searchSuggestions');
         }
     }
 
-// Handle search input
-searchInput.addEventListener('input', function() {
-    const query = this.value.toLowerCase();
+// Track the last processed query to avoid duplicate searches
+let lastProcessedQuery = '';
+
+function triggerSearchSuggestions(query) {
     if (query.length < 2) {
         searchSuggestions.classList.add('hidden');
         return;
     }
+
+    // Avoid duplicate searches for the same query
+    if (query === lastProcessedQuery) {
+        return;
+    }
+    lastProcessedQuery = query;
     
     // Fetch suggestions from API
     fetch(`/api/search/suggestions?q=${encodeURIComponent(query)}`)
@@ -507,12 +514,29 @@ searchInput.addEventListener('input', function() {
             console.error('Error fetching suggestions:', error);
             searchSuggestions.classList.add('hidden');
         });
+}
+
+// Handle search input
+searchInput.addEventListener('input', function() {
+    const query = this.value.toLowerCase();
+    
+    // Only trigger search on space or when query ends with space
+    if (query.endsWith(' ') && query.length > 2) {
+        triggerSearchSuggestions(query);
+    } else if (query.length < 2) {
+        searchSuggestions.classList.add('hidden');
+        lastProcessedQuery = '';
+    }
 });
 
 // Handle search form submission (Enter key)
 searchInput.addEventListener('keypress', function(e) {
     if (e.key === 'Enter') {
         e.preventDefault();
+        const query = this.value.toLowerCase();
+        if (query.length >= 2) {
+            triggerSearchSuggestions(query);
+        }
         performSearch(this.value);
     }
 });

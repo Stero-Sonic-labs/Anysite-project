@@ -357,16 +357,34 @@
 
         // Search functionality
         if (searchInput) {
+            let lastProcessedQuery = '';
+            
+            function triggerSearch() {
+                const query = searchInput.value.trim();
+                // Avoid duplicate searches for the same query
+                if (query === lastProcessedQuery) {
+                    return;
+                }
+                lastProcessedQuery = query;
+                updateFilters();
+            }
+            
             searchInput.addEventListener('input', function() {
-                // Debounce search input
-                clearTimeout(this.searchTimeout);
-                this.searchTimeout = setTimeout(updateFilters, 500);
+                const query = this.value.trim();
+                
+                // Only trigger search on space or when query ends with space
+                if (query.endsWith(' ') && query.length > 1) {
+                    triggerSearch();
+                } else if (query.length < 1) {
+                    lastProcessedQuery = '';
+                    updateFilters();
+                }
             });
 
             searchInput.addEventListener('keypress', function(e) {
                 if (e.key === 'Enter') {
                     e.preventDefault();
-                    updateFilters();
+                    triggerSearch();
                 }
             });
         }

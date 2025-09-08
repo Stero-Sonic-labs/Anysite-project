@@ -471,7 +471,7 @@ def search():
     """Dedicated search page with advanced functionality"""
     try:
         query = request.args.get('q', '')
-        search_type = request.args.get('type', 'tools')  # tools, prompts, posts, all
+        search_type = request.args.get('type', 'all')  # tools, prompts, posts, all
         category_filter = request.args.get('category', 'All')
         pricing_filter = request.args.get('pricing', 'All')
         sort_by = request.args.get('sort', 'relevance')
@@ -623,7 +623,7 @@ def search():
     except Exception as e:
         return render_template('search.html', 
                              query='',
-                             search_type='tools',
+                             search_type='all',
                              results={'tools': [], 'prompts': [], 'posts': [], 'total_results': 0},
                              categories=[],
                              category_filter='All',
@@ -635,7 +635,7 @@ def api_search():
     """API endpoint for search functionality"""
     try:
         query = request.args.get('q', '')
-        search_type = request.args.get('type', 'tools')
+        search_type = request.args.get('type', 'all')
         category_filter = request.args.get('category', 'All')
         pricing_filter = request.args.get('pricing', 'All')
         sort_by = request.args.get('sort', 'relevance')
