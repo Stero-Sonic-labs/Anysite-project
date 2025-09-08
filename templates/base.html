@@ -71,6 +71,16 @@
         }
       }
     </script>
+    <!-- Prevent theme flickering by setting dark mode immediately -->
+    <script>
+      (function() {
+        const savedDarkMode = localStorage.getItem('darkMode');
+        const shouldDark = savedDarkMode === 'true' || (!savedDarkMode && true); // Default to dark theme
+        if (shouldDark) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
     <style>
       @keyframes toggle__animation {
         0%, 100% { transform: translateY(-10px) rotateX(15deg) rotateY(-20deg); }
@@ -269,15 +279,15 @@
     </footer>
     <script defer>
       document.addEventListener('DOMContentLoaded', function() {
-        // Dark mode initialization and toggle sync
+        // Dark mode toggle sync (theme already set by inline script)
         const html = document.documentElement;
         const darkModeToggles = [
           document.getElementById('darkModeToggle'),
           document.getElementById('darkModeToggleMobile')
         ];
         const savedDarkMode = localStorage.getItem('darkMode');
-        const shouldDark = savedDarkMode === 'true' || (!savedDarkMode && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        html.classList.toggle('dark', shouldDark);
+        const shouldDark = savedDarkMode === 'true' || (!savedDarkMode && true); // Default to dark theme
+        // Sync toggle states with current theme
         darkModeToggles.forEach(t => { if (t) t.checked = shouldDark; });
         darkModeToggles.forEach(toggle => {
           if (toggle) {
