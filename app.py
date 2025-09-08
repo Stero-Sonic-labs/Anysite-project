@@ -10,8 +10,7 @@ from typing import List, Tuple
 import time
 from pathlib import Path
 from datetime import datetime
-from authlib.integrations.flask_client import OAuth
-
+import gc  # For garbage collection
 # Load environment variables from .env file if it exists
 try:
     from dotenv import load_dotenv
@@ -22,11 +21,26 @@ except ImportError:
 except Exception as e:
     print(f"⚠️  Could not load .env file: {e}")
 
+# Lazy import OAuth - only load when needed
+oauth = None
+google = None
+
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'your-secret-key-here'
 app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'sqlite:///ai_tools_hub.db')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+# Database connection pooling for better memory management
+app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
+    'pool_pre_ping': True,
+    'pool_recycle': 180,  # Reduce to 3 minutes
+    'pool_size': 3,       # Reduce pool size
+    'max_overflow': 5,    # Reduce overflow
+    'pool_timeout': 30,   # Add timeout
+    'echo': False,        # Disable SQL logging in production
+    'echo_pool': False    # Disable pool logging
+}
 
 # Google OAuth Configuration
 app.config['GOOGLE_CLIENT_ID'] = os.environ.get('GOOGLE_CLIENT_ID', 'your-google-client-id-here')
@@ -36,7 +50,7 @@ app.config['GOOGLE_CLIENT_SECRET'] = os.environ.get('GOOGLE_CLIENT_SECRET', 'you
 from flask_compress import Compress
 Compress(app)
 
-# Add security headers
+# Add security headers and memory cleanup
 @app.after_request
 def after_request(response):
     # Security headers
@@ -49,6 +63,10 @@ def after_request(response):
     if request.endpoint == 'static':
         response.headers['Cache-Control'] = 'public, max-age=31536000'  # 1 year
     
+    # Periodic garbage collection for memory optimization
+    if hasattr(gc, 'collect'):
+        gc.collect()
+    
     return response
 
 db.init_app(app)
@@ -56,27 +74,36 @@ login_manager = LoginManager()
 login_manager.init_app(app)
 login_manager.login_view = 'login'
 
-# Initialize OAuth
-oauth = OAuth(app)
-
-# Check if Google OAuth credentials are configured
-if app.config['GOOGLE_CLIENT_ID'] and app.config['GOOGLE_CLIENT_SECRET'] and \
-   app.config['GOOGLE_CLIENT_ID'] != 'your-google-client-id-here' and \
-   app.config['GOOGLE_CLIENT_SECRET'] != 'your-google-client-secret-here':
-    
-    google = oauth.register(
-        name='google',
-        client_id=app.config['GOOGLE_CLIENT_ID'],
-        client_secret=app.config['GOOGLE_CLIENT_SECRET'],
-        server_metadata_url='https://accounts.google.com/.well-known/openid-configuration',
-        client_kwargs={
-            'scope': 'openid email profile'
-        }
-    )
-    print("✅ Google OAuth configured successfully")
-else:
-    print("⚠️  Google OAuth not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET environment variables.")
-    google = None
+def init_oauth():
+    """Initialize OAuth only when needed"""
+    global oauth, google
+    if oauth is None:
+        try:
+            from authlib.integrations.flask_client import OAuth
+            oauth = OAuth(app)
+            
+            # Check if Google OAuth credentials are configured
+            if app.config['GOOGLE_CLIENT_ID'] and app.config['GOOGLE_CLIENT_SECRET'] and \
+               app.config['GOOGLE_CLIENT_ID'] != 'your-google-client-id-here' and \
+               app.config['GOOGLE_CLIENT_SECRET'] != 'your-google-client-secret-here':
+                
+                google = oauth.register(
+                    name='google',
+                    client_id=app.config['GOOGLE_CLIENT_ID'],
+                    client_secret=app.config['GOOGLE_CLIENT_SECRET'],
+                    server_metadata_url='https://accounts.google.com/.well-known/openid-configuration',
+                    client_kwargs={
+                        'scope': 'openid email profile'
+                    }
+                )
+                print("✅ Google OAuth configured successfully")
+            else:
+                print("⚠️  Google OAuth not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET environment variables.")
+                google = None
+        except ImportError:
+            print("⚠️  Authlib not available. OAuth features disabled.")
+            oauth = None
+            google = None
 
 # Helper functions for user actions
 def record_activity(user_id, activity_type, points_earned, description):
@@ -189,12 +216,12 @@ def robots_txt():
 def sitemap():
     """Generate XML sitemap for search engines"""
     try:
-        # Get all tools
-        tools = Tool.query.all()
-        # Get all prompts
-        prompts = Prompt.query.all()
-        # Get all posts
-        posts = Post.query.all()
+        # Get limited tools (most recent/popular)
+        tools = Tool.query.order_by(Tool.review_count.desc(), Tool.rating.desc()).limit(1000).all()
+        # Get limited prompts (most recent/popular)
+        prompts = Prompt.query.order_by(Prompt.upvotes.desc(), Prompt.created_at.desc()).limit(1000).all()
+        # Get limited posts (most recent/popular)
+        posts = Post.query.order_by(Post.upvotes.desc(), Post.created_at.desc()).limit(1000).all()
         
         # Generate sitemap XML
         sitemap_xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -277,10 +304,10 @@ def home():
         # Trending posts by likes then upvotes/comments
         posts = Post.query.order_by(Post.likes.desc(), Post.upvotes.desc(), Post.comments.desc()).limit(3).all()
 
-        # Build categories from Tool.category with counts for the home page
+        # Build categories from Tool.category with counts for the home page (limit to top categories)
         category_rows = db.session.query(
             Tool.category, db.func.count(Tool.id)
-        ).group_by(Tool.category).all()
+        ).group_by(Tool.category).order_by(db.func.count(Tool.id).desc()).limit(10).all()
 
         # Simple default icon map; fallback to a generic icon
         default_icons = {
@@ -610,7 +637,10 @@ def search():
             # Calculate total results
             results['total_results'] = len(results['tools']) + len(results['prompts']) + len(results['posts'])
         
-        categories = Category.query.all()
+        # Get categories efficiently from Tool.category field instead of Category table
+        category_names = db.session.query(Tool.category).distinct().all()
+        categories = [{'name': c[0], 'icon': '🔧', 'description': f'{c[0]} tools', 'tool_count': 0} 
+                     for c in category_names if c[0]]
         
         return render_template('search.html', 
                              query=query,
@@ -930,24 +960,28 @@ def advanced_search():
                 pagination = tools_query.paginate(page=page, per_page=per_page, error_out=False)
                 results['tools'] = pagination.items
                 
-                # Calculate facets
-                all_tools = Tool.query.all()
-                for tool in all_tools:
-                    # Category facets
-                    if tool.category not in results['facets']['categories']:
-                        results['facets']['categories'][tool.category] = 0
-                    results['facets']['categories'][tool.category] += 1
-                    
-                    # Pricing facets
-                    if tool.pricing not in results['facets']['pricing']:
-                        results['facets']['pricing'][tool.pricing] = 0
-                    results['facets']['pricing'][tool.pricing] += 1
-                    
-                    # Rating range facets
-                    rating_range = f"{int(tool.rating)}-{int(tool.rating) + 1}"
-                    if rating_range not in results['facets']['rating_ranges']:
-                        results['facets']['rating_ranges'][rating_range] = 0
-                    results['facets']['rating_ranges'][rating_range] += 1
+                # Calculate facets using database aggregation (memory efficient)
+                # Category facets
+                category_counts = db.session.query(
+                    Tool.category, db.func.count(Tool.id)
+                ).group_by(Tool.category).all()
+                results['facets']['categories'] = {cat: count for cat, count in category_counts if cat}
+                
+                # Pricing facets
+                pricing_counts = db.session.query(
+                    Tool.pricing, db.func.count(Tool.id)
+                ).group_by(Tool.pricing).all()
+                results['facets']['pricing'] = {pricing: count for pricing, count in pricing_counts if pricing}
+                
+                # Rating range facets
+                rating_ranges = db.session.query(
+                    db.func.floor(Tool.rating).label('rating_floor'),
+                    db.func.count(Tool.id)
+                ).group_by(db.func.floor(Tool.rating)).all()
+                results['facets']['rating_ranges'] = {
+                    f"{int(rating_floor)}-{int(rating_floor) + 1}": count 
+                    for rating_floor, count in rating_ranges
+                }
         
         results['total_results'] = len(results['tools']) + len(results['prompts']) + len(results['posts'])
         
@@ -1153,19 +1187,21 @@ def agent_chat():
                 'why': 'text relevance'
             })
 
-    # Optional short generation if OpenAI available
+    # Optional short generation if OpenAI available (lazy load)
     summary = None
     if os.environ.get('OPENAI_API_KEY') or os.environ.get('OPENAI_KEY'):
         try:
-            from openai import OpenAI  # type: ignore
-            client = OpenAI(api_key=os.environ.get('OPENAI_API_KEY') or os.environ.get('OPENAI_KEY'))
-            bullets = '\n'.join([f"- {it['title']} ({it['type']}) — {it['why']}" for it in items[:5]])
-            prompt = (
-                "Summarize the following items in 3-5 concise bullets. "
-                "Each bullet: 1 line, grounded, no hallucinations, mention category/tool when relevant.\n" + bullets
-            )
-            resp = client.chat.completions.create(model='gpt-4o-mini', messages=[{"role": "user", "content": prompt}], temperature=0.2, max_tokens=180)
-            summary = resp.choices[0].message.content
+            # Only load OpenAI if we have results to summarize
+            if items:
+                from openai import OpenAI  # type: ignore
+                client = OpenAI(api_key=os.environ.get('OPENAI_API_KEY') or os.environ.get('OPENAI_KEY'))
+                bullets = '\n'.join([f"- {it['title']} ({it['type']}) — {it['why']}" for it in items[:5]])
+                prompt = (
+                    "Summarize the following items in 3-5 concise bullets. "
+                    "Each bullet: 1 line, grounded, no hallucinations, mention category/tool when relevant.\n" + bullets
+                )
+                resp = client.chat.completions.create(model='gpt-4o-mini', messages=[{"role": "user", "content": prompt}], temperature=0.2, max_tokens=180)
+                summary = resp.choices[0].message.content
         except Exception:
             summary = None
 
@@ -1418,6 +1454,7 @@ def logout():
 @app.route('/login/google')
 def google_login():
     """Initiate Google OAuth login"""
+    init_oauth()  # Initialize OAuth if not already done
     if not google:
         return render_template('login.html', error='Google OAuth is not configured. Please contact the administrator.')
     
@@ -1431,6 +1468,7 @@ def google_login():
 @app.route('/callback/google')
 def google_callback():
     """Handle Google OAuth callback"""
+    init_oauth()  # Initialize OAuth if not already done
     if not google:
         return render_template('login.html', error='Google OAuth is not configured. Please contact the administrator.')
     
@@ -1504,38 +1542,70 @@ def google_callback():
 # API Routes
 @app.route('/api/tools')
 def api_tools():
-    tools = Tool.query.all()
-    return jsonify([{
-        'id': tool.id,
-        'name': tool.name,
-        'description': tool.description,
-        'short_description': tool.short_description,
-        'logo': tool.logo,
-        'category': tool.category,
-        'rating': tool.rating,
-        'review_count': tool.review_count,
-        'pricing': tool.pricing,
-        'website': tool.website,
-        'features': json.loads(tool.features),
-        'integrations': json.loads(tool.integrations),
-        'tags': json.loads(tool.tags)
-    } for tool in tools])
+    # Add pagination to prevent loading all tools into memory
+    page = request.args.get('page', 1, type=int)
+    per_page = min(request.args.get('per_page', 50, type=int), 100)  # Max 100 per page
+    
+    pagination = Tool.query.paginate(page=page, per_page=per_page, error_out=False)
+    tools = pagination.items
+    
+    return jsonify({
+        'tools': [{
+            'id': tool.id,
+            'name': tool.name,
+            'description': tool.description,
+            'short_description': tool.short_description,
+            'logo': tool.logo,
+            'category': tool.category,
+            'rating': tool.rating,
+            'review_count': tool.review_count,
+            'pricing': tool.pricing,
+            'website': tool.website,
+            'features': json.loads(tool.features) if tool.features else [],
+            'integrations': json.loads(tool.integrations) if tool.integrations else [],
+            'tags': json.loads(tool.tags) if tool.tags else []
+        } for tool in tools],
+        'pagination': {
+            'page': page,
+            'per_page': per_page,
+            'total': pagination.total,
+            'pages': pagination.pages,
+            'has_next': pagination.has_next,
+            'has_prev': pagination.has_prev
+        }
+    })
 
 @app.route('/api/prompts')
 def api_prompts():
-    prompts = Prompt.query.all()
-    return jsonify([{
-        'id': prompt.id,
-        'title': prompt.title,
-        'content': prompt.content,
-        'category': prompt.category,
-        'tool': prompt.tool,
-        'author': prompt.author.username,
-        'upvotes': prompt.upvotes,
-        'downvotes': prompt.downvotes,
-        'tags': json.loads(prompt.tags),
-        'created_at': prompt.created_at.isoformat()
-    } for prompt in prompts])
+    # Add pagination to prevent loading all prompts into memory
+    page = request.args.get('page', 1, type=int)
+    per_page = min(request.args.get('per_page', 50, type=int), 100)  # Max 100 per page
+    
+    pagination = Prompt.query.paginate(page=page, per_page=per_page, error_out=False)
+    prompts = pagination.items
+    
+    return jsonify({
+        'prompts': [{
+            'id': prompt.id,
+            'title': prompt.title,
+            'content': prompt.content,
+            'category': prompt.category,
+            'tool': prompt.tool,
+            'author': prompt.author.username,
+            'upvotes': prompt.upvotes,
+            'downvotes': prompt.downvotes,
+            'tags': json.loads(prompt.tags) if prompt.tags else [],
+            'created_at': prompt.created_at.isoformat()
+        } for prompt in prompts],
+        'pagination': {
+            'page': page,
+            'per_page': per_page,
+            'total': pagination.total,
+            'pages': pagination.pages,
+            'has_next': pagination.has_next,
+            'has_prev': pagination.has_prev
+        }
+    })
 
 @app.route('/api/tools/search')
 def api_tools_search():
@@ -1929,8 +1999,8 @@ def get_leaderboard():
         page = request.args.get('page', 1, type=int)
         per_page = request.args.get('per_page', 50, type=int)
         
-        # Get all users ordered by points
-        users_query = User.query.order_by(User.points.desc())
+        # Get all users ordered by points (limit to top users for performance)
+        users_query = User.query.order_by(User.points.desc()).limit(1000)  # Limit to top 1000 users
         pagination = users_query.paginate(page=page, per_page=per_page, error_out=False)
         users = pagination.items
         
@@ -1942,9 +2012,9 @@ def get_leaderboard():
             # Get user badges
             badges = user.get_badges() if hasattr(user, 'get_badges') else []
             
-            # Get user stats
-            posts_count = Post.query.filter_by(author_id=user.id).count()
-            prompts_count = Prompt.query.filter_by(author_id=user.id).count()
+            # Get user stats (optimized with single queries)
+            posts_count = db.session.query(db.func.count(Post.id)).filter_by(author_id=user.id).scalar() or 0
+            prompts_count = db.session.query(db.func.count(Prompt.id)).filter_by(author_id=user.id).scalar() or 0
             
             leaderboard.append({
                 'id': user.id,
@@ -2302,16 +2372,13 @@ def user_stats():
     prompts_shared = Prompt.query.filter_by(author_id=current_user.id).count()
     contributions = posts_created + prompts_shared
     
-    # Count total upvotes received
-    total_upvotes = 0
-    for post in current_user.posts:
-        total_upvotes += post.upvotes
-    for prompt in current_user.prompts:
-        total_upvotes += prompt.upvotes
+    # Count total upvotes received (optimized with single queries)
+    total_upvotes = (db.session.query(db.func.sum(Post.upvotes)).filter_by(author_id=current_user.id).scalar() or 0) + \
+                   (db.session.query(db.func.sum(Prompt.upvotes)).filter_by(author_id=current_user.id).scalar() or 0)
     
-    # Calculate leaderboard rank
-    all_users = User.query.order_by(User.points.desc()).all()
-    leaderboard_rank = next((i + 1 for i, user in enumerate(all_users) if user.id == current_user.id), 0)
+    # Calculate leaderboard rank (optimized)
+    users_with_higher_points = User.query.filter(User.points > current_user.points).count()
+    leaderboard_rank = users_with_higher_points + 1
     
     return jsonify({
         'saved_tools': saved_tools_count,
