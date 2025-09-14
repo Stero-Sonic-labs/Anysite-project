@@ -1048,6 +1048,65 @@ def prompt_detail(prompt_id):
 def ai_agent():
     return render_template('ai_agent.html')
 
+@app.route('/debug/webhook')
+@login_required
+def debug_webhook():
+    """Debug endpoint to check webhook configuration."""
+    webhook_url = os.environ.get('AI_AGENT_WEBHOOK_URL')
+    
+    return jsonify({
+        'webhook_configured': webhook_url is not None,
+        'webhook_url': webhook_url,
+        'source': 'environment_variable' if webhook_url else 'not_configured',
+        'message': 'Webhook is configured and ready to use' if webhook_url else 'Webhook is not configured. Set AI_AGENT_WEBHOOK_URL environment variable.'
+    })
+
+@app.route('/debug/webhook/test', methods=['POST'])
+@login_required
+def test_webhook():
+    """Test endpoint to debug webhook response format."""
+    webhook_url = os.environ.get('AI_AGENT_WEBHOOK_URL')
+    
+    if not webhook_url:
+        return jsonify({
+            'error': 'No webhook URL configured',
+            'message': 'Set AI_AGENT_WEBHOOK_URL environment variable to test webhook',
+            'webhook_url': None
+        })
+    
+    # Test payload
+    test_payload = {
+        'query': 'test query for debugging',
+        'task_type': 'coding',
+        'task_description': 'test description',
+        'full_query': 'test query for debugging type:coding test description'
+    }
+    
+    try:
+        import requests
+        response = requests.post(
+            webhook_url,
+            json=test_payload,
+            headers={'Content-Type': 'application/json'},
+            timeout=30
+        )
+        
+        return jsonify({
+            'webhook_url': webhook_url,
+            'test_payload': test_payload,
+            'response_status': response.status_code,
+            'response_headers': dict(response.headers),
+            'response_text': response.text,
+            'response_json': response.json() if response.headers.get('content-type', '').startswith('application/json') else None
+        })
+    except Exception as e:
+        return jsonify({
+            'webhook_url': webhook_url,
+            'test_payload': test_payload,
+            'error': str(e),
+            'error_type': type(e).__name__
+        })
+
 @app.route('/api/agent/chat', methods=['POST'])
 @login_required
 def agent_chat():
@@ -1067,6 +1126,161 @@ def agent_chat():
     q = ' '.join([p for p in q_parts if p])
     ql = q.lower()
 
+    # Check if webhook URL is configured
+    webhook_url = os.environ.get('AI_AGENT_WEBHOOK_URL')
+    
+    print(f"DEBUG: Webhook URL configured: {webhook_url is not None}")
+    if webhook_url:
+        print(f"DEBUG: Using webhook URL: {webhook_url}")
+    else:
+        print("DEBUG: No webhook URL configured in AI_AGENT_WEBHOOK_URL environment variable")
+    
+    # Try webhook first - if it succeeds, return immediately
+    webhook_success = False
+    if webhook_url:
+        try:
+            import requests
+            # Send query to webhook
+            webhook_payload = {
+                'query': user_input,
+                'task_type': task_type,
+                'task_description': task_description,
+                'full_query': q
+            }
+            print(f"DEBUG: Sending webhook request with payload: {webhook_payload}")
+            
+            response = requests.post(
+                webhook_url,
+                json=webhook_payload,
+                headers={'Content-Type': 'application/json'},
+                timeout=30
+            )
+            print(f"DEBUG: Webhook response status: {response.status_code}")
+            
+            if response.status_code == 200:
+                webhook_data = response.json()
+                print(f"DEBUG: Webhook response data: {webhook_data}")
+                
+                # Parse webhook response - handle different response formats
+                tools_legacy = []
+                
+                # Check for nested 'output' structure first
+                if 'output' in webhook_data and isinstance(webhook_data['output'], dict):
+                    print("DEBUG: Found nested 'output' structure")
+                    print(f"DEBUG: Original webhook_data keys: {list(webhook_data.keys())}")
+                    webhook_data = webhook_data['output']
+                    print(f"DEBUG: After extracting 'output', new keys: {list(webhook_data.keys())}")
+                
+                # Check for 'tools' array in response
+                if 'tools' in webhook_data and isinstance(webhook_data['tools'], list):
+                    print(f"DEBUG: Found {len(webhook_data['tools'])} tools in response")
+                    for i, tool_data in enumerate(webhook_data['tools']):
+                        print(f"DEBUG: Processing tool {i}: {tool_data}")
+                        if isinstance(tool_data, dict):
+                            # Handle different field names that might be used
+                            name = tool_data.get('name') or tool_data.get('title') or tool_data.get('tool_name', 'Unknown Tool')
+                            best_for = tool_data.get('best_for') or tool_data.get('description') or tool_data.get('purpose', 'AI Tool')
+                            unique_features = tool_data.get('unique_features') or tool_data.get('features') or tool_data.get('capabilities', 'Various features')
+                            link = tool_data.get('link') or tool_data.get('url') or tool_data.get('website', '')
+                            
+                            tools_legacy.append({
+                                'id': i + 1,  # Use index as ID
+                                'name': name,
+                                'description': f"{best_for}. {unique_features}",
+                                'short_description': best_for,
+                                'logo': tool_data.get('logo', '🔧'),
+                                'category': tool_data.get('category', 'AI Tools'),
+                                'rating': tool_data.get('rating', 0.0),
+                                'review_count': tool_data.get('review_count', 0),
+                                'pricing': tool_data.get('pricing', 'Unknown'),
+                                'website': link
+                            })
+                        else:
+                            print(f"DEBUG: Tool {i} is not a dict: {tool_data}")
+                
+                # Also check if the response itself is a list of tools
+                elif isinstance(webhook_data, list):
+                    print(f"DEBUG: Response is a list with {len(webhook_data)} items")
+                    for i, tool_data in enumerate(webhook_data):
+                        if isinstance(tool_data, dict):
+                            name = tool_data.get('name') or tool_data.get('title') or tool_data.get('tool_name', 'Unknown Tool')
+                            best_for = tool_data.get('best_for') or tool_data.get('description') or tool_data.get('purpose', 'AI Tool')
+                            unique_features = tool_data.get('unique_features') or tool_data.get('features') or tool_data.get('capabilities', 'Various features')
+                            link = tool_data.get('link') or tool_data.get('url') or tool_data.get('website', '')
+                            
+                            tools_legacy.append({
+                                'id': i + 1,
+                                'name': name,
+                                'description': f"{best_for}. {unique_features}",
+                                'short_description': best_for,
+                                'logo': tool_data.get('logo', '🔧'),
+                                'category': tool_data.get('category', 'AI Tools'),
+                                'rating': tool_data.get('rating', 0.0),
+                                'review_count': tool_data.get('review_count', 0),
+                                'pricing': tool_data.get('pricing', 'Unknown'),
+                                'website': link
+                            })
+                
+                # Check for direct response with tool information
+                elif isinstance(webhook_data, dict) and ('name' in webhook_data or 'title' in webhook_data):
+                    print("DEBUG: Response appears to be a single tool object")
+                    name = webhook_data.get('name') or webhook_data.get('title') or 'Unknown Tool'
+                    best_for = webhook_data.get('best_for') or webhook_data.get('description') or webhook_data.get('purpose', 'AI Tool')
+                    unique_features = webhook_data.get('unique_features') or webhook_data.get('features') or webhook_data.get('capabilities', 'Various features')
+                    link = webhook_data.get('link') or webhook_data.get('url') or webhook_data.get('website', '')
+                    
+                    tools_legacy.append({
+                        'id': 1,
+                        'name': name,
+                        'description': f"{best_for}. {unique_features}",
+                        'short_description': best_for,
+                        'logo': webhook_data.get('logo', '🔧'),
+                        'category': webhook_data.get('category', 'AI Tools'),
+                        'rating': webhook_data.get('rating', 0.0),
+                        'review_count': webhook_data.get('review_count', 0),
+                        'pricing': webhook_data.get('pricing', 'Unknown'),
+                        'website': link
+                    })
+                else:
+                    print(f"DEBUG: Unexpected webhook response format: {webhook_data}")
+                
+                print(f"DEBUG: Processed {len(tools_legacy)} valid tools from webhook")
+                if tools_legacy:
+                    print("DEBUG: Returning webhook response")
+                    print(f"DEBUG: Tools being returned: {[tool['name'] for tool in tools_legacy]}")
+                    response_data = {
+                        'intent': 'tools',
+                        'items': [],
+                        'summary': None,
+                        'response': f'Here are {len(tools_legacy)} AI tool recommendation(s) based on your query:',
+                        'tools': tools_legacy
+                    }
+                    print(f"DEBUG: Full response data: {response_data}")
+                    webhook_success = True
+                    return jsonify(response_data)
+                else:
+                    print("DEBUG: No valid tools found in webhook response, falling back to local search")
+            else:
+                print(f"DEBUG: Webhook returned non-200 status: {response.status_code}, {response.text}")
+        except requests.exceptions.Timeout:
+            print("DEBUG: Webhook request timed out after 30 seconds")
+        except requests.exceptions.ConnectionError as e:
+            print(f"DEBUG: Webhook connection error: {e}")
+        except requests.exceptions.RequestException as e:
+            print(f"DEBUG: Webhook request error: {e}")
+        except Exception as e:
+            # Log error but continue with local search as fallback
+            print(f"DEBUG: Webhook error: {e}")
+            import traceback
+            print(f"DEBUG: Webhook error traceback: {traceback.format_exc()}")
+            print("DEBUG: Falling back to local search due to webhook error")
+    else:
+        print("DEBUG: No webhook URL configured, using local search")
+
+    # Only reach here if webhook failed or wasn't configured
+    if not webhook_success:
+        print("DEBUG: Starting local search fallback")
+    
     # Light intent classification
     intent = data.get('intent') or 'auto'
     if intent == 'auto':
