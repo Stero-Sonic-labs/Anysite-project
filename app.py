@@ -28,8 +28,29 @@ google = None
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'your-secret-key-here'
-app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'sqlite:///ai_tools_hub.db')
+# Database configuration - supports both full DATABASE_URL and individual components
+database_url = os.environ.get('DATABASE_URL')
+if not database_url:
+    # Construct DATABASE_URL from individual components
+    db_username = os.environ.get('DB_USERNAME')
+    db_password = os.environ.get('DB_PASSWORD')
+    db_name = os.environ.get('DB_NAME')
+    db_host = os.environ.get('DB_HOST', 'database-1.ccrs06igaa8i.us-east-1.rds.amazonaws.com')
+    db_port = os.environ.get('DB_PORT', '5432')
+    
+    # if db_username and db_password and db_name:
+    #     database_url = f"postgresql://{db_username}:{db_password}@{db_host}:{db_port}/{db_name}"
+    # else:
+    #     database_url = 'sqlite:///ai_tools_hub.db'  # Fallback to SQLite
+
+app.config['SQLALCHEMY_DATABASE_URI'] = database_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+# Debug: Print database configuration (without password)
+if 'postgresql://' in database_url:
+    print(f"✅ Using AWS RDS PostgreSQL: {database_url.split('@')[1] if '@' in database_url else 'Unknown host'}")
+else:
+    print(f"⚠️  Using local SQLite database: {database_url}")
 
 # Database connection pooling for better memory management
 app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
@@ -117,7 +138,7 @@ def record_activity(user_id, activity_type, points_earned, description):
     db.session.add(activity)
     
     # Update user points
-    user = User.query.get(user_id)
+    user = db.session.get(User, user_id)
     if user:
         user.add_points(points_earned)
     
@@ -205,12 +226,29 @@ def safe_slice(value, start, end=None):
 
 @login_manager.user_loader
 def load_user(user_id):
-    return User.query.get(int(user_id))
+    return db.session.get(User, int(user_id))
 
 # SEO Routes
 @app.route('/robots.txt')
 def robots_txt():
     return send_from_directory(app.static_folder, 'robots.txt')
+
+# Favicon routes - return 204 No Content to prevent 404 errors
+@app.route('/favicon.ico')
+def favicon():
+    return '', 204
+
+@app.route('/favicon-16x16.png')
+def favicon_16():
+    return '', 204
+
+@app.route('/favicon-32x32.png')
+def favicon_32():
+    return '', 204
+
+@app.route('/apple-touch-icon.png')
+def apple_touch_icon():
+    return '', 204
 
 @app.route('/sitemap.xml')
 def sitemap():
@@ -1435,7 +1473,7 @@ def agent_chat():
             if it.get('type') != 'tool':
                 continue
             # Fetch fresh to ensure fields exist
-            tool_obj = Tool.query.get(it['id'])
+            tool_obj = db.session.get(Tool, it['id'])
             if not tool_obj:
                 continue
             tools_legacy.append({
@@ -2820,7 +2858,7 @@ def reply_to_comment(comment_id):
     db.session.add(reply)
     
     # Update post comments count
-    post = Post.query.get(reply.post_id)
+    post = db.session.get(Post, reply.post_id)
     post.comments = (post.comments or 0) + 1
     
     # Record activity and award points
@@ -2922,35 +2960,57 @@ if __name__ == '__main__':
         db.create_all()
         # Lightweight migration: ensure 'type' column exists on 'post' table
         try:
-            result = db.session.execute(text("PRAGMA table_info(post)"))
-            columns = [row[1] for row in result.fetchall()]
-            if 'type' not in columns:
+            # PostgreSQL-compatible way to check if column exists
+            result = db.session.execute(text("""
+                SELECT column_name 
+                FROM information_schema.columns 
+                WHERE table_name = 'post' AND column_name = 'type'
+            """))
+            if not result.fetchone():
                 db.session.execute(text("ALTER TABLE post ADD COLUMN type VARCHAR(20) NOT NULL DEFAULT 'post'"))
                 db.session.commit()
         except Exception as e:
-            # Don't block app startup if migration check fails
+            # Rollback any failed transaction and don't block app startup
+            db.session.rollback()
             pass
         
         # Lightweight migration: ensure 'google_id' column exists on 'user' table
         try:
-            result = db.session.execute(text("PRAGMA table_info(user)"))
-            columns = [row[1] for row in result.fetchall()]
-            if 'google_id' not in columns:
-                # SQLite doesn't support adding UNIQUE columns directly, so we add it without UNIQUE first
-                db.session.execute(text("ALTER TABLE user ADD COLUMN google_id VARCHAR(50)"))
+            # PostgreSQL-compatible way to check if column exists
+            result = db.session.execute(text("""
+                SELECT column_name 
+                FROM information_schema.columns 
+                WHERE table_name = 'user' AND column_name = 'google_id'
+            """))
+            if not result.fetchone():
+                db.session.execute(text("ALTER TABLE \"user\" ADD COLUMN google_id VARCHAR(50)"))
                 db.session.commit()
                 print("✅ Added google_id column to user table")
         except Exception as e:
-            # Don't block app startup if migration check fails
+            # Rollback any failed transaction and don't block app startup
+            db.session.rollback()
             print(f"Migration warning: {e}")
             pass
 
         
         
+        # Create tables if they don't exist (for PostgreSQL)
+        try:
+            db.create_all()
+            print("✅ Database tables created/verified")
+        except Exception as e:
+            print(f"⚠️  Database table creation warning: {e}")
+        
         # Initialize with sample data if database is empty
-        if not Tool.query.first():
-            from sample_data import create_sample_data
-            create_sample_data()
+        try:
+            if not Tool.query.first():
+                from sample_data import create_sample_data
+                create_sample_data()
+        except Exception as e:
+            # Rollback any failed transaction
+            db.session.rollback()
+            print(f"⚠️  Sample data initialization warning: {e}")
+            print("💡 This is normal if tables are empty or don't exist yet")
 
         print("🚀 Starting AI Tools Hub...")
     
