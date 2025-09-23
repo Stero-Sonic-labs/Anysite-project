@@ -165,7 +165,7 @@ def send_verification_email(user: User) -> bool:
     user.email_verification_token = token
     db.session.commit()
     verify_url = url_for('verify_email', token=token, _external=True)
-    subject = 'Verify your email for AI Tools Hub'
+    subject = f'Verify your email for {"ANY SITE HUB"}'
     text = f"Hi {user.username},\n\nPlease verify your email by clicking the link below:\n{verify_url}\n\nThis link expires in 24 hours."
     html = f"""
     <p>Hi {user.username},</p>
@@ -310,9 +310,46 @@ def load_user(user_id):
     return db.session.get(User, int(user_id))
 
 # SEO Routes
+@app.context_processor
+def inject_seo_constants():
+    """Inject global SEO/brand constants into all templates."""
+    return {
+        'SITE_NAME': 'ANY SITE HUB',
+        'BRAND_ALIASES': ['AI TOOLS HUB', 'STERO SONIC LABS'],
+        'DEFAULT_SEO_KEYWORDS': 'ANY SITE HUB, AI TOOLS HUB, STERO SONIC LABS, AI tools, artificial intelligence, AI prompts, productivity tools, automation tools, machine learning tools, image generation, AI writing, AI community'
+    }
+
 @app.route('/robots.txt')
 def robots_txt():
-    return send_from_directory(app.static_folder, 'robots.txt')
+    """Dynamically generate robots.txt with correct sitemap URL."""
+    lines = [
+        'User-agent: *',
+        'Allow: /',
+        '',
+        '# Sitemap',
+        f'Sitemap: {request.url_root.rstrip("/")}/sitemap.xml',
+        '',
+        '# Disallow admin and private areas',
+        'Disallow: /admin/',
+        'Disallow: /api/',
+        'Disallow: /dashboard/',
+        'Disallow: /login/',
+        'Disallow: /register/',
+        '',
+        '# Allow important pages',
+        'Allow: /categories/',
+        'Allow: /search/',
+        'Allow: /prompts/',
+        'Allow: /community/',
+        'Allow: /tool/',
+        'Allow: /prompt/',
+        'Allow: /post/',
+        '',
+        '# Crawl delay (optional)',
+        'Crawl-delay: 1',
+    ]
+    content = "\n".join(lines)
+    return app.response_class(response=content, status=200, mimetype='text/plain')
 
 # Favicon routes - return 204 No Content to prevent 404 errors
 @app.route('/favicon.ico')
@@ -3138,6 +3175,6 @@ if __name__ == '__main__':
             print(f"⚠️  Sample data initialization warning: {e}")
             print("💡 This is normal if tables are empty or don't exist yet")
 
-        print("🚀 Starting AI Tools Hub...")
+        print("🚀 Starting ANY SITE HUB...")
     
     app.run(debug=True, host='0.0.0.0', port=5000) 

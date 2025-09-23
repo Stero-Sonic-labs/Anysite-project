@@ -3,13 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}AI Tools Hub - Discover the Best AI Tools & Prompts{% endblock %}</title>
-    <meta name="description" content="{% block description %}Discover and compare the best AI tools, prompts, and workflows. Find productivity tools, AI writing assistants, image generators, and more. Join our community of AI enthusiasts.{% endblock %}">
-    <meta name="keywords" content="{% block keywords %}AI tools, artificial intelligence, AI prompts, productivity tools, AI writing, image generation, machine learning tools, AI community, automation tools{% endblock %}">
-    <meta name="author" content="AI Tools Hub">
+    <title>{% block title %}ANY SITE HUB — AI Tools, Prompts & Workflows{% endblock %}</title>
+    <meta name="description" content="{% block description %}ANY SITE HUB (aka AI TOOLS HUB) is your hub to discover and compare AI tools, prompts, and workflows by STERO SONIC LABS. Find productivity tools, AI writing assistants, image generators, and more.{% endblock %}">
+    <meta name="keywords" content="{% block keywords %}{{ DEFAULT_SEO_KEYWORDS }}{% endblock %}">
+    <meta name="author" content="{{ SITE_NAME }}">
+    {% block robots %}
     <meta name="robots" content="index, follow">
     <meta name="googlebot" content="index, follow">
     <meta name="bingbot" content="index, follow">
+    {% endblock %}
     
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website">
@@ -19,7 +21,7 @@
     <meta property="og:image" content="{% block og_image %}{{ url_for('static', filename='og-image.png', _external=True) }}{% endblock %}">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:site_name" content="AI Tools Hub">
+    <meta property="og:site_name" content="{{ SITE_NAME }}">
     <meta property="og:locale" content="en_US">
     
     <!-- Twitter -->
@@ -32,7 +34,7 @@
     <meta property="twitter:creator" content="@AIToolsHub">
     
     <!-- Canonical URL -->
-    <link rel="canonical" href="{{ request.url }}">
+    {% block canonical %}<link rel="canonical" href="{{ request.base_url }}">{% endblock %}
     
     <!-- Favicon and Icons -->
     <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32x32.png') }}">
@@ -49,7 +51,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="AI Tools Hub">
+    <meta name="apple-mobile-web-app-title" content="{{ SITE_NAME }}">
     
     <!-- Structured Data -->
     {% block structured_data %}{% endblock %}
@@ -262,7 +264,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
                 <div>
-                    <h3 class="text-lg font-semibold mb-4">AI Tools Hub</h3>
+                    <h3 class="text-lg font-semibold mb-4">{{ SITE_NAME }}</h3>
                     <p class="text-gray-400">Your go-to global hub for discovering AI tools, prompts, workflows, and community-driven insights.</p>
                 </div>
                 <div>
@@ -301,7 +303,7 @@
                 </div>
             </div>
             <div class="border-t border-gray-800 mt-8 pt-8 text-center text-gray-400">
-                <p>&copy; 2024 AI Tools Hub. All rights reserved.</p>
+                <p>&copy; 2024 {{ SITE_NAME }}. All rights reserved.</p>
             </div>
         </div>
     </footer>

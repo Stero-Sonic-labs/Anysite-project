@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}AI Tools Hub - Discover the Best AI Tools & Prompts{% endblock %}
+{% block title %}ANY SITE HUB — Discover the Best AI Tools & Prompts{% endblock %}
 
 {% block description %}Find and compare the best AI tools, prompts, and workflows. Discover productivity tools, AI writing assistants, image generators, coding tools, and more. Join our community of AI enthusiasts.{% endblock %}
 
@@ -11,8 +11,8 @@
 {
   "@context": "https://schema.org",
   "@type": "WebSite",
-  "name": "AI Tools Hub",
-  "description": "Discover and compare the best AI tools, prompts, and workflows",
+  "name": "{{ SITE_NAME }}",
+  "description": "ANY SITE HUB (AI TOOLS HUB) by STERO SONIC LABS — discover and compare AI tools, prompts, and workflows",
   "url": "{{ request.url_root }}",
   "potentialAction": {
     "@type": "SearchAction",
@@ -20,9 +20,9 @@
     "query-input": "required name=search_term_string"
   },
   "publisher": {
-    "@type": "Organization",
-    "name": "AI Tools Hub",
-    "url": "{{ request.url_root }}"
+  "@type": "Organization",
+  "name": "{{ SITE_NAME }}",
+  "url": "{{ request.url_root }}"
   }
 }
 </script>

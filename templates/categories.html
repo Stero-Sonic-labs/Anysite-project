@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{% if search %}Search Results for "{{ search }}" - AI Tools Directory{% elif selected_category != 'All' %}{{ selected_category }} AI Tools - Browse by Category{% else %}AI Tools Directory - Browse by Category{% endif %}{% endblock %}
+{% block title %}{% if search %}ANY SITE HUB — "{{ search }}" Results | AI Tools Directory{% elif selected_category != 'All' %}ANY SITE HUB — {{ selected_category }} AI Tools{% else %}ANY SITE HUB — AI Tools Directory{% endif %}{% endblock %}
 
 {% block description %}{% if search %}Search results for "{{ search }}" in our AI tools directory. Find the best AI tools, prompts, and applications.{% elif selected_category != 'All' %}Browse {{ selected_category }} AI tools. Find the best {{ selected_category|lower }} tools, compare features, ratings, and pricing.{% else %}Browse our comprehensive directory of AI tools by category. Find productivity tools, AI writing assistants, image generators, coding tools, and more.{% endif %}{% endblock %}
 

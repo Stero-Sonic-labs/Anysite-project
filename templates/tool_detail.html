@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{{ tool.name }} - {{ tool.short_description }} | AI Tools Hub{% endblock %}
+{% block title %}{{ tool.name }} - {{ tool.short_description }} | {{ SITE_NAME }}{% endblock %}
 
 {% block description %}{{ tool.short_description }}. {{ tool.description[:150] }}... Rating: {{ "%.1f"|format(tool.rating) }}/5 with {{ tool.review_count }} reviews. {{ tool.pricing }} pricing.{% endblock %}
 
@@ -34,7 +34,7 @@
   },
   "publisher": {
     "@type": "Organization",
-    "name": "AI Tools Hub",
+    "name": "{{ SITE_NAME }}",
     "url": "{{ request.url_root }}"
   },
   "datePublished": "2024-01-01",
