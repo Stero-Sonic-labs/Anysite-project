@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 from datetime import datetime
 import gc  # For garbage collection
+# Lazy: import email libs only when needed
 # Load environment variables from .env file if it exists
 try:
     from dotenv import load_dotenv
@@ -32,6 +33,14 @@ app.config['SECRET_KEY'] = 'your-secret-key-here'
 database_url = os.environ.get('DATABASE_URL')
 app.config['SQLALCHEMY_DATABASE_URI'] = database_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+# Mail configuration (use environment variables)
+app.config['SMTP_HOST'] = os.environ.get('SMTP_HOST', '')
+app.config['SMTP_PORT'] = int(os.environ.get('SMTP_PORT', '587'))
+app.config['SMTP_USER'] = os.environ.get('SMTP_USER', '')
+app.config['SMTP_PASSWORD'] = os.environ.get('SMTP_PASSWORD', '')
+app.config['MAIL_SENDER'] = os.environ.get('MAIL_SENDER', 'no-reply@aitoolshub.local')
+app.config['EMAIL_VERIFY_SALT'] = os.environ.get('EMAIL_VERIFY_SALT', 'email-verify-salt')
 
 # Debug: Print database configuration (without password)
 if 'postgresql://' in database_url:
@@ -81,6 +90,91 @@ db.init_app(app)
 login_manager = LoginManager()
 login_manager.init_app(app)
 login_manager.login_view = 'login'
+
+# --- Startup check to ensure new columns exist (SQLite/Postgres) ---
+with app.app_context():
+    try:
+        from sqlalchemy import inspect
+        inspector = inspect(db.engine)
+        # Quote reserved table name for Postgres
+        table_name = '"user"'
+        columns = {c['name'] for c in inspector.get_columns('user')}
+        needed = {'email_verified', 'email_verification_token', 'email_verified_at'}
+        missing = [c for c in needed if c not in columns]
+        if missing:
+            for col in missing:
+                if col == 'email_verified':
+                    db.session.execute(text(f"ALTER TABLE {table_name} ADD COLUMN email_verified BOOLEAN DEFAULT FALSE"))
+                elif col == 'email_verification_token':
+                    db.session.execute(text(f"ALTER TABLE {table_name} ADD COLUMN email_verification_token VARCHAR(255) NULL"))
+                elif col == 'email_verified_at':
+                    db.session.execute(text(f"ALTER TABLE {table_name} ADD COLUMN email_verified_at TIMESTAMP NULL"))
+            db.session.commit()
+            print(f"✅ Added missing user columns: {', '.join(missing)}")
+    except Exception as e:
+        print(f"⚠️  Column check failed or not supported: {e}")
+
+# --- Email verification helpers ---
+def _get_serializer():
+    from itsdangerous import URLSafeTimedSerializer
+    return URLSafeTimedSerializer(app.config['SECRET_KEY'])
+
+def generate_email_verification_token(user: User) -> str:
+    serializer = _get_serializer()
+    payload = {'user_id': user.id, 'email': user.email}
+    token = serializer.dumps(payload, salt=app.config['EMAIL_VERIFY_SALT'])
+    return token
+
+def confirm_email_token(token: str, max_age_seconds: int = 60 * 60 * 24) -> dict | None:
+    from itsdangerous import BadSignature, SignatureExpired
+    serializer = _get_serializer()
+    try:
+        data = serializer.loads(token, salt=app.config['EMAIL_VERIFY_SALT'], max_age=max_age_seconds)
+        return data
+    except (BadSignature, SignatureExpired):
+        return None
+
+def send_email(to_email: str, subject: str, html_body: str, text_body: str | None = None) -> bool:
+    # If SMTP is not configured, log to console and pretend success (dev mode)
+    if not app.config['SMTP_HOST'] or not app.config['SMTP_USER'] or not app.config['SMTP_PASSWORD']:
+        print(f"[DEV EMAIL] To: {to_email}\nSubject: {subject}\nBody: {text_body or html_body}")
+        return True
+    import smtplib
+    from email.message import EmailMessage
+    msg = EmailMessage()
+    msg['Subject'] = subject
+    msg['From'] = app.config['MAIL_SENDER']
+    msg['To'] = to_email
+    if text_body:
+        msg.set_content(text_body)
+        msg.add_alternative(html_body, subtype='html')
+    else:
+        msg.set_content(html_body, subtype='html')
+    try:
+        with smtplib.SMTP(app.config['SMTP_HOST'], app.config['SMTP_PORT']) as smtp:
+            smtp.starttls()
+            smtp.login(app.config['SMTP_USER'], app.config['SMTP_PASSWORD'])
+            smtp.send_message(msg)
+        return True
+    except Exception as e:
+        print(f"Email send failed: {e}")
+        return False
+
+def send_verification_email(user: User) -> bool:
+    token = generate_email_verification_token(user)
+    user.email_verification_token = token
+    db.session.commit()
+    verify_url = url_for('verify_email', token=token, _external=True)
+    subject = 'Verify your email for AI Tools Hub'
+    text = f"Hi {user.username},\n\nPlease verify your email by clicking the link below:\n{verify_url}\n\nThis link expires in 24 hours."
+    html = f"""
+    <p>Hi {user.username},</p>
+    <p>Please verify your email by clicking the button below:</p>
+    <p><a href="{verify_url}" style=\"background:#3b82f6;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none\">Verify Email</a></p>
+    <p>Or open this link:<br>{verify_url}</p>
+    <p>This link expires in 24 hours.</p>
+    """
+    return send_email(user.email, subject, html, text)
 
 def init_oauth():
     """Initialize OAuth only when needed"""
@@ -1650,13 +1744,56 @@ def login():
         if not user:
             user = User.query.filter_by(email=login_identifier).first()
         
-        if user and check_password_hash(user.password_hash, password):
+        if user and user.password_hash and check_password_hash(user.password_hash, password):
+            if not getattr(user, 'email_verified', False):
+                try:
+                    send_verification_email(user)
+                except Exception as e:
+                    print(f"Resend verification failed: {e}")
+                return render_template('login.html', error='Email not verified. We resent a verification link to your email.')
             login_user(user)
             return redirect(url_for('dashboard'))
         
         return render_template('login.html', error='Invalid username/email or password')
     
     return render_template('login.html')
+
+@app.route('/verify-email')
+def verify_email():
+    token = request.args.get('token', '')
+    if not token:
+        return render_template('login.html', error='Invalid verification link.')
+    data = confirm_email_token(token)
+    if not data:
+        return render_template('login.html', error='Verification link is invalid or expired.')
+    user = db.session.get(User, data.get('user_id'))
+    if not user or user.email != data.get('email'):
+        return render_template('login.html', error='Verification link is invalid.')
+    if getattr(user, 'email_verified', False):
+        return render_template('login.html', error='Email already verified. Please sign in.')
+    if getattr(user, 'email_verification_token', None) and user.email_verification_token != token:
+        return render_template('login.html', error='This verification link has been superseded. Please use the latest email.')
+    user.email_verified = True
+    user.email_verified_at = datetime.utcnow()
+    user.email_verification_token = None
+    db.session.commit()
+    return render_template('login.html', error='Email verified successfully. You can now sign in.')
+
+@app.route('/resend-verification')
+def resend_verification():
+    email = request.args.get('email')
+    if not email:
+        return render_template('login.html', error='Please provide an email to resend the verification link.')
+    user = User.query.filter_by(email=email).first()
+    if not user:
+        return render_template('login.html', error='If this email exists, a verification link has been sent.')
+    if getattr(user, 'email_verified', False):
+        return render_template('login.html', error='Email already verified. Please sign in.')
+    try:
+        send_verification_email(user)
+    except Exception as e:
+        print(f"Resend verification failed: {e}")
+    return render_template('login.html', error='If this email exists, a verification link has been sent.')
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
@@ -1678,9 +1815,11 @@ def register():
         )
         db.session.add(user)
         db.session.commit()
-        
-        login_user(user)
-        return redirect(url_for('dashboard'))
+        try:
+            send_verification_email(user)
+        except Exception as e:
+            print(f"Failed to send verification email: {e}")
+        return render_template('login.html', error='Account created. We sent a verification link to your email. Please verify to sign in.')
     
     return render_template('register.html')
 

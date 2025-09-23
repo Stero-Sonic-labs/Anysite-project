@@ -16,6 +16,10 @@ class User(UserMixin, db.Model):
     level = db.Column(db.Integer, default=1)
     badges = db.Column(db.Text, default='[]')  # JSON string
     joined_at = db.Column(db.DateTime, default=datetime.utcnow)
+    # Email verification fields
+    email_verified = db.Column(db.Boolean, default=False)
+    email_verification_token = db.Column(db.String(255), nullable=True)
+    email_verified_at = db.Column(db.DateTime, nullable=True)
     
     def get_badges(self):
         return json.loads(self.badges)
