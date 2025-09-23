@@ -22,7 +22,7 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 COPY . .
 
 # Expose port
-EXPOSE 8000
+EXPOSE 80
 
 # Create non-root user
 RUN useradd -m appuser && chown -R appuser:appuser /app
@@ -37,6 +37,6 @@ ENV FLASK_ENV=production \
 VOLUME ["/data"]
 
 # Run with gunicorn
-CMD ["gunicorn", "-w", "3", "-b", "0.0.0.0:8000", "app:app"]
+CMD ["gunicorn", "-w", "3", "-b", "0.0.0.0:80", "app:app"]
 
 

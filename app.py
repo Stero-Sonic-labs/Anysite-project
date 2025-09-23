@@ -28,29 +28,16 @@ google = None
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'your-secret-key-here'
-# Database configuration - supports both full DATABASE_URL and individual components
+# Database configuration - use DATABASE_URL, fallback to SQLite for local dev
 database_url = os.environ.get('DATABASE_URL')
-if not database_url:
-    # Construct DATABASE_URL from individual components
-    db_username = os.environ.get('DB_USERNAME')
-    db_password = os.environ.get('DB_PASSWORD')
-    db_name = os.environ.get('DB_NAME')
-    db_host = os.environ.get('DB_HOST', 'database-1.ccrs06igaa8i.us-east-1.rds.amazonaws.com')
-    db_port = os.environ.get('DB_PORT', '5432')
-    
-    # if db_username and db_password and db_name:
-    #     database_url = f"postgresql://{db_username}:{db_password}@{db_host}:{db_port}/{db_name}"
-    # else:
-    #     database_url = 'sqlite:///ai_tools_hub.db'  # Fallback to SQLite
-
 app.config['SQLALCHEMY_DATABASE_URI'] = database_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 # Debug: Print database configuration (without password)
 if 'postgresql://' in database_url:
-    print(f"✅ Using AWS RDS PostgreSQL: {database_url.split('@')[1] if '@' in database_url else 'Unknown host'}")
+    print(f"✅ Using PostgreSQL: {database_url.split('@')[1] if '@' in database_url else 'Unknown host'}")
 else:
-    print(f"⚠️  Using local SQLite database: {database_url}")
+    print(f"⚠️  Using SQLite database: {database_url}")
 
 # Database connection pooling for better memory management
 app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {

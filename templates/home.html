@@ -301,7 +301,7 @@
                             <span class="px-2 py-1 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-xs rounded-full">{{ tag }}</span>
                             {% endfor %}
                         </div>
-                        <a href="{{ url_for('tool_detail', tool_id=tool.id) }}" class="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700">Explore Tool</a>
+                        <a href="{{ url_for('tool_detail', tool_id=tool.id) }}" class="px-4 py-2 text-white text-sm font-medium rounded-lg bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600">Explore Tool</a>
                     </div>
                 </div>
                 {% endfor %}
