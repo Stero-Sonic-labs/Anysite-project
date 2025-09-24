@@ -236,16 +236,6 @@
                                  data-tool-website="{{ prompt.tool_website or '' }}">
                              Test Prompt
                          </button>
-                         <button class="quick-test px-3 py-1 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-xs font-medium rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors" 
-                                 data-prompt-id="{{ prompt.id }}" 
-                                 data-prompt-content="{{ prompt.content }}">
-                             Quick Test
-                         </button>
-                         <button class="create-bookmarklet px-3 py-1 bg-orange-100 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 text-xs font-medium rounded-lg hover:bg-orange-200 dark:hover:bg-orange-900/30 transition-colors" 
-                                 data-prompt-content="{{ prompt.content }}"
-                                 title="Create a bookmarklet to paste this prompt anywhere">
-                             Bookmarklet
-                         </button>
 
 
                      </div>
@@ -1289,124 +1279,11 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Quick test functionality (opens modal)
-    document.querySelectorAll('.quick-test').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const promptId = this.dataset.promptId;
-            const promptContent = this.dataset.promptContent;
-            
-            // Show test modal
-            document.getElementById('testPromptContent').textContent = promptContent;
-            document.getElementById('testModal').classList.remove('hidden');
-        });
-    });
 
 
 
     
  
-     // Create bookmarklet functionality
-     document.querySelectorAll('.create-bookmarklet').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const promptContent = this.dataset.promptContent;
-            
-                         // Create bookmarklet code
-             const bookmarkletCode = `javascript:(function(){
-                 function findAndPastePrompt() {
-                     const selectors = [
-                         'textarea[placeholder*="Message"]',
-                         'textarea[placeholder*="prompt"]',
-                         'textarea[placeholder*="Send"]',
-                         'textarea[placeholder*="Ask"]',
-                         'input[placeholder*="Message"]',
-                         'input[placeholder*="prompt"]',
-                         'textarea',
-                         'input[type="text"]',
-                         '[contenteditable="true"]',
-                         '.markdown-editor textarea',
-                         '.chat-input textarea',
-                         '.prompt-input'
-                     ];
-                     
-                     for (let selector of selectors) {
-                         const element = document.querySelector(selector);
-                         if (element) {
-                             element.focus();
-                             if (element.tagName === 'TEXTAREA' || element.tagName === 'INPUT') {
-                                 element.value = '${promptContent.replace(/'/g, "\\'").replace(/\n/g, '\\n')}';
-                                 element.dispatchEvent(new Event('input', { bubbles: true }));
-                                 element.dispatchEvent(new Event('change', { bubbles: true }));
-                                 console.log('Prompt pasted into:', selector);
-                                 return true;
-                             } else if (element.contentEditable === 'true') {
-                                 element.textContent = '${promptContent.replace(/'/g, "\\'").replace(/\n/g, '\\n')}';
-                                 element.dispatchEvent(new Event('input', { bubbles: true }));
-                                 console.log('Prompt pasted into contenteditable:', selector);
-                                 return true;
-                             }
-                         }
-                     }
-                     return false;
-                 }
-                 
-                 if (findAndPastePrompt()) {
-                     // Show success notification
-                     const notification = document.createElement('div');
-                     notification.style.cssText = 'position:fixed;top:20px;right:20px;background:#10B981;color:white;padding:15px;border-radius:8px;z-index:9999;font-family:Arial;box-shadow:0 4px 12px rgba(0,0,0,0.15);';
-                     notification.innerHTML = '<strong>✅ Prompt Pasted!</strong>';
-                     document.body.appendChild(notification);
-                     
-                     setTimeout(() => {
-                         if (notification.parentNode) {
-                             notification.parentNode.removeChild(notification);
-                         }
-                     }, 3000);
-                 } else {
-                     alert('No input field found. Please click in a text area first, then try again.');
-                 }
-             })();`;
-            
-            // Copy bookmarklet to clipboard
-            navigator.clipboard.writeText(bookmarkletCode).then(() => {
-                showNotification('Bookmarklet copied! Drag it to your bookmarks bar, then click it on any AI tool site.', 'success');
-                
-                // Show instructions
-                const instructions = `
-                    <div style="background: #f0f9ff; border: 1px solid #0ea5e9; border-radius: 8px; padding: 16px; margin: 16px 0;">
-                        <h4 style="margin: 0 0 12px 0; color: #0c4a6e;">📌 How to use the bookmarklet:</h4>
-                        <ol style="margin: 0; padding-left: 20px; color: #0c4a6e;">
-                            <li>Copy the bookmarklet code (already done!)</li>
-                            <li>Right-click your bookmarks bar and select "Add page"</li>
-                            <li>Paste the code in the URL field</li>
-                            <li>Name it "Paste Prompt" and save</li>
-                            <li>Go to any AI tool site and click the bookmarklet</li>
-                        </ol>
-                    </div>
-                `;
-                
-                // Create a modal to show instructions
-                const modal = document.createElement('div');
-                modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:9999;display:flex;align-items:center;justify-content:center;';
-                modal.innerHTML = `
-                    <div style="background:white;border-radius:12px;padding:24px;max-width:500px;margin:20px;">
-                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-                            <h3 style="margin:0;color:#1f2937;">🔗 Create Bookmarklet</h3>
-                            <button onclick="this.closest('.bookmarklet-modal').remove()" style="background:none;border:none;font-size:24px;cursor:pointer;color:#6b7280;">×</button>
-                        </div>
-                        ${instructions}
-                        <div style="text-align:center;margin-top:16px;">
-                            <button onclick="this.closest('.bookmarklet-modal').remove()" style="background:#3b82f6;color:white;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;">Got it!</button>
-                        </div>
-                    </div>
-                `;
-                modal.className = 'bookmarklet-modal';
-                document.body.appendChild(modal);
-                
-            }).catch(() => {
-                showNotification('Failed to copy bookmarklet. Please try again.', 'error');
-            });
-        });
-    });
 
     // Test modal functionality
     const testModal = document.getElementById('testModal');

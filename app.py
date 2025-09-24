@@ -2,6 +2,9 @@ from flask import Flask, render_template, request, jsonify, redirect, url_for, s
 from sqlalchemy import text
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+from flask_limiter.errors import RateLimitExceeded
 # Flask-Mail will be imported lazily when needed
 from models import db, User, Tool, Prompt, Post, Category, ToolBookmark, PromptBookmark, ToolVote, PromptVote, PostVote, FollowedCategory, UserActivity, UserNotification, PromptLike, PostLike, ToolReview, PostComment, CommentLike
 import json
@@ -46,6 +49,13 @@ app.config['SECRET_KEY'] = 'your-secret-key-here'
 database_url = os.environ.get('DATABASE_URL')
 app.config['SQLALCHEMY_DATABASE_URI'] = database_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+# Rate limiting configuration
+limiter = Limiter(
+    get_remote_address,
+    app=app,
+    default_limits=["100 per minute", "200 per day"]
+)
 
 # Mail configuration (use environment variables)
 app.config['MAIL_SERVER'] = os.environ.get('SMTP_HOST', '')
@@ -114,6 +124,20 @@ def after_request(response):
         gc.collect()
     
     return response
+
+# Return standardized JSON for rate limit errors on API routes
+@app.errorhandler(RateLimitExceeded)
+def handle_rate_limit_exceeded(e):
+    # If the request is for an API route, return JSON
+    path = request.path or ''
+    if path.startswith('/api/'):
+        return jsonify({
+            'success': False,
+            'message': 'Too many requests. Please slow down.',
+            'error': 'rate_limited'
+        }), 429
+    # Fallback to default behavior for non-API routes
+    return ("Too Many Requests", 429)
 
 db.init_app(app)
 login_manager = LoginManager()
@@ -1426,6 +1450,7 @@ def test_webhook():
 
 @app.route('/api/agent/chat', methods=['POST'])
 @login_required
+@limiter.limit("10 per day", key_func=lambda: str(current_user.id) if current_user.is_authenticated else get_remote_address())
 def agent_chat():
     data = request.get_json() or {}
     user_input = (data.get('message') or '').strip()
@@ -1932,6 +1957,7 @@ def dashboard():
                          followed_categories=followed_cats)
 
 @app.route('/login', methods=['GET', 'POST'])
+@limiter.limit("5 per minute", methods=["POST"], deduct_when=lambda response: True)
 def login():
     if request.method == 'POST':
         login_identifier = request.form.get('username')  # This field can contain username or email
@@ -2370,6 +2396,7 @@ def remove_bookmark(item_type, item_id):
 
 @app.route('/api/vote/post/<int:post_id>', methods=['POST'])
 @login_required
+@limiter.limit("20 per minute")
 def vote_post(post_id):
     data = request.get_json()
     vote_type = data.get('type', 'upvote')  # 'upvote' or 'downvote'
@@ -2439,6 +2466,7 @@ def vote_post(post_id):
 
 @app.route('/api/vote/prompt/<int:prompt_id>', methods=['POST'])
 @login_required
+@limiter.limit("20 per minute")
 def vote_prompt(prompt_id):
     data = request.get_json()
     vote_type = data.get('type', 'upvote')  # 'upvote' or 'downvote'
@@ -2508,6 +2536,7 @@ def vote_prompt(prompt_id):
 
 @app.route('/api/like/prompt/<int:prompt_id>', methods=['POST'])
 @login_required
+@limiter.limit("20 per minute")
 def like_prompt(prompt_id):
     prompt = Prompt.query.get_or_404(prompt_id)
     
@@ -2554,6 +2583,7 @@ def like_prompt(prompt_id):
 
 @app.route('/api/like/post/<int:post_id>', methods=['POST'])
 @login_required
+@limiter.limit("20 per minute")
 def like_post(post_id):
     post = Post.query.get_or_404(post_id)
     
@@ -2812,6 +2842,7 @@ def edit_prompt(prompt_id):
     # unreachable; incremental rebuild handled above if needed
 
 @app.route('/api/delete/prompt/<int:prompt_id>', methods=['DELETE'])
+@limiter.limit("5 per hour")
 @login_required
 def delete_prompt(prompt_id):
     prompt = Prompt.query.get_or_404(prompt_id)
@@ -2870,6 +2901,7 @@ def edit_post(post_id):
     # unreachable; post updated
 
 @app.route('/api/delete/post/<int:post_id>', methods=['DELETE'])
+@limiter.limit("5 per hour")
 @login_required
 def delete_post(post_id):
     post = Post.query.get_or_404(post_id)
@@ -3180,6 +3212,7 @@ def create_comment_for_post(post_id):
 
 @app.route('/api/like/comment/<int:comment_id>', methods=['POST'])
 @login_required
+@limiter.limit("20 per minute")
 def like_comment(comment_id):
     """Like or unlike a comment"""
     comment = PostComment.query.get_or_404(comment_id)
@@ -3260,6 +3293,7 @@ def reply_to_comment(comment_id):
 
 @app.route('/api/like/reply/<int:reply_id>', methods=['POST'])
 @login_required
+@limiter.limit("20 per minute")
 def like_reply(reply_id):
     """Like or unlike a reply (replies are also comments, so we use the same logic)"""
     reply = PostComment.query.get_or_404(reply_id)
