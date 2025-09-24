@@ -2,6 +2,7 @@ from flask import Flask, render_template, request, jsonify, redirect, url_for, s
 from sqlalchemy import text
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
+# Flask-Mail will be imported lazily when needed
 from models import db, User, Tool, Prompt, Post, Category, ToolBookmark, PromptBookmark, ToolVote, PromptVote, PostVote, FollowedCategory, UserActivity, UserNotification, PromptLike, PostLike, ToolReview, PostComment, CommentLike
 import json
 import os
@@ -9,7 +10,7 @@ import math
 from typing import List, Tuple
 import time
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timedelta
 import gc  # For garbage collection
 # Lazy: import email libs only when needed
 # Load environment variables from .env file if it exists
@@ -23,9 +24,21 @@ except Exception as e:
     print(f"⚠️  Could not load .env file: {e}")
 
 # Lazy import OAuth - only load when needed
-oauth = None
-google = None
+_oauth = None
+_google = None
+_oauth_initialized = False
 
+# Module cache for frequently used imports
+_module_cache = {}
+
+def get_cached_module(module_name):
+    """Get a cached module, importing if not already cached"""
+    if module_name not in _module_cache:
+        try:
+            _module_cache[module_name] = __import__(module_name)
+        except ImportError:
+            _module_cache[module_name] = None
+    return _module_cache[module_name]
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'your-secret-key-here'
@@ -35,11 +48,13 @@ app.config['SQLALCHEMY_DATABASE_URI'] = database_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 # Mail configuration (use environment variables)
-app.config['SMTP_HOST'] = os.environ.get('SMTP_HOST', '')
-app.config['SMTP_PORT'] = int(os.environ.get('SMTP_PORT', '587'))
-app.config['SMTP_USER'] = os.environ.get('SMTP_USER', '')
-app.config['SMTP_PASSWORD'] = os.environ.get('SMTP_PASSWORD', '')
-app.config['MAIL_SENDER'] = os.environ.get('MAIL_SENDER', 'no-reply@aitoolshub.local')
+app.config['MAIL_SERVER'] = os.environ.get('SMTP_HOST', '')
+app.config['MAIL_PORT'] = int(os.environ.get('SMTP_PORT', '587'))
+app.config['MAIL_USERNAME'] = os.environ.get('SMTP_USER', '')
+app.config['MAIL_PASSWORD'] = os.environ.get('SMTP_PASSWORD', '')
+app.config['MAIL_USE_TLS'] = True
+app.config['MAIL_USE_SSL'] = False
+app.config['MAIL_DEFAULT_SENDER'] = os.environ.get('MAIL_SENDER', 'no-reply@aitoolshub.local')
 app.config['EMAIL_VERIFY_SALT'] = os.environ.get('EMAIL_VERIFY_SALT', 'email-verify-salt')
 
 # Debug: Print database configuration (without password)
@@ -63,9 +78,23 @@ app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
 app.config['GOOGLE_CLIENT_ID'] = os.environ.get('GOOGLE_CLIENT_ID', 'your-google-client-id-here')
 app.config['GOOGLE_CLIENT_SECRET'] = os.environ.get('GOOGLE_CLIENT_SECRET', 'your-google-client-secret-here')
 
-# Performance and SEO optimizations
-from flask_compress import Compress
-Compress(app)
+# Performance and SEO optimizations - lazy loaded
+_compress = None
+
+def init_compress():
+    """Initialize Flask-Compress only when needed"""
+    global _compress
+    if _compress is None:
+        try:
+            from flask_compress import Compress
+            _compress = Compress(app)
+        except ImportError:
+            print("⚠️  Flask-Compress not available. Compression disabled.")
+            _compress = False
+    return _compress
+
+# Initialize compression
+init_compress()
 
 # Add security headers and memory cleanup
 @app.after_request
@@ -90,6 +119,21 @@ db.init_app(app)
 login_manager = LoginManager()
 login_manager.init_app(app)
 login_manager.login_view = 'login'
+
+# Initialize Flask-Mail lazily
+_mail = None
+
+def get_mail():
+    """Get Flask-Mail instance, initializing if needed"""
+    global _mail
+    if _mail is None:
+        try:
+            from flask_mail import Mail
+            _mail = Mail(app)
+        except ImportError:
+            print("⚠️  Flask-Mail not available. Email features disabled.")
+            _mail = False
+    return _mail
 
 # --- Startup check to ensure new columns exist (SQLite/Postgres) ---
 with app.app_context():
@@ -135,26 +179,30 @@ def confirm_email_token(token: str, max_age_seconds: int = 60 * 60 * 24) -> dict
         return None
 
 def send_email(to_email: str, subject: str, html_body: str, text_body: str | None = None) -> bool:
+    """Send email using Flask-Mail with lazy loading"""
     # If SMTP is not configured, log to console and pretend success (dev mode)
-    if not app.config['SMTP_HOST'] or not app.config['SMTP_USER'] or not app.config['SMTP_PASSWORD']:
+    if not app.config['MAIL_SERVER'] or not app.config['MAIL_USERNAME'] or not app.config['MAIL_PASSWORD']:
         print(f"[DEV EMAIL] To: {to_email}\nSubject: {subject}\nBody: {text_body or html_body}")
         return True
-    import smtplib
-    from email.message import EmailMessage
-    msg = EmailMessage()
-    msg['Subject'] = subject
-    msg['From'] = app.config['MAIL_SENDER']
-    msg['To'] = to_email
-    if text_body:
-        msg.set_content(text_body)
-        msg.add_alternative(html_body, subtype='html')
-    else:
-        msg.set_content(html_body, subtype='html')
+    
+    mail = get_mail()
+    if not mail:
+        print("⚠️  Flask-Mail not available. Email not sent.")
+        return False
+    
     try:
-        with smtplib.SMTP(app.config['SMTP_HOST'], app.config['SMTP_PORT']) as smtp:
-            smtp.starttls()
-            smtp.login(app.config['SMTP_USER'], app.config['SMTP_PASSWORD'])
-            smtp.send_message(msg)
+        # Use cached import for Message
+        flask_mail = get_cached_module('flask_mail')
+        if not flask_mail:
+            raise ImportError("Flask-Mail not available")
+        
+        msg = flask_mail.Message(
+            subject=subject,
+            recipients=[to_email],
+            html=html_body,
+            body=text_body
+        )
+        mail.send(msg)
         return True
     except Exception as e:
         print(f"Email send failed: {e}")
@@ -176,36 +224,149 @@ def send_verification_email(user: User) -> bool:
     """
     return send_email(user.email, subject, html, text)
 
-def init_oauth():
-    """Initialize OAuth only when needed"""
-    global oauth, google
-    if oauth is None:
-        try:
-            from authlib.integrations.flask_client import OAuth
-            oauth = OAuth(app)
+def generate_password_reset_token(user: User) -> str:
+    """Generate a secure password reset token"""
+    secrets = get_cached_module('secrets')
+    hashlib = get_cached_module('hashlib')
+    hmac = get_cached_module('hmac')
+    
+    if not secrets or not hashlib or not hmac:
+        raise ImportError("Required modules for password reset not available")
+    
+    # Create a unique token with timestamp
+    timestamp = str(int(time.time()))
+    random_part = secrets.token_urlsafe(32)
+    token_data = f"{user.id}:{user.email}:{timestamp}:{random_part}"
+    
+    # Sign the token with the secret key
+    signature = hmac.new(
+        app.config['SECRET_KEY'].encode(),
+        token_data.encode(),
+        hashlib.sha256
+    ).hexdigest()
+    
+    return f"{token_data}:{signature}"
+
+def verify_password_reset_token(token: str) -> dict:
+    """Verify and parse a password reset token"""
+    try:
+        hmac = get_cached_module('hmac')
+        hashlib = get_cached_module('hashlib')
+        
+        if not hmac or not hashlib:
+            return None
+        
+        if not token or ':' not in token:
+            return None
             
-            # Check if Google OAuth credentials are configured
-            if app.config['GOOGLE_CLIENT_ID'] and app.config['GOOGLE_CLIENT_SECRET'] and \
-               app.config['GOOGLE_CLIENT_ID'] != 'your-google-client-id-here' and \
-               app.config['GOOGLE_CLIENT_SECRET'] != 'your-google-client-secret-here':
-                
-                google = oauth.register(
-                    name='google',
-                    client_id=app.config['GOOGLE_CLIENT_ID'],
-                    client_secret=app.config['GOOGLE_CLIENT_SECRET'],
-                    server_metadata_url='https://accounts.google.com/.well-known/openid-configuration',
-                    client_kwargs={
-                        'scope': 'openid email profile'
-                    }
-                )
-                print("✅ Google OAuth configured successfully")
-            else:
-                print("⚠️  Google OAuth not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET environment variables.")
-                google = None
-        except ImportError:
-            print("⚠️  Authlib not available. OAuth features disabled.")
-            oauth = None
-            google = None
+        parts = token.split(':')
+        if len(parts) != 5:  # user_id:email:timestamp:random:signature
+            return None
+            
+        user_id, email, timestamp, random_part, signature = parts
+        
+        # Recreate the token data
+        token_data = f"{user_id}:{email}:{timestamp}:{random_part}"
+        
+        # Verify signature
+        expected_signature = hmac.new(
+            app.config['SECRET_KEY'].encode(),
+            token_data.encode(),
+            hashlib.sha256
+        ).hexdigest()
+        
+        if not hmac.compare_digest(signature, expected_signature):
+            return None
+            
+        # Check if token is not too old (24 hours)
+        token_time = int(timestamp)
+        current_time = int(time.time())
+        if current_time - token_time > 24 * 60 * 60:  # 24 hours
+            return None
+            
+        return {
+            'user_id': int(user_id),
+            'email': email,
+            'timestamp': token_time
+        }
+    except:
+        return None
+
+def send_password_reset_email(user: User) -> bool:
+    """Send password reset email to user"""
+    token = generate_password_reset_token(user)
+    user.reset_token = token
+    user.reset_token_expires = datetime.utcnow().replace(microsecond=0) + timedelta(hours=24)
+    db.session.commit()
+    
+    reset_url = url_for('reset_password', token=token, _external=True)
+    subject = f'Reset your password for {"ANY SITE HUB"}'
+    text = f"Hi {user.username},\n\nYou requested a password reset. Click the link below to reset your password:\n{reset_url}\n\nThis link expires in 24 hours.\n\nIf you didn't request this, please ignore this email."
+    html = f"""
+    <p>Hi {user.username},</p>
+    <p>You requested a password reset. Click the button below to reset your password:</p>
+    <p><a href="{reset_url}" style="background:#3b82f6;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">Reset Password</a></p>
+    <p>Or open this link:<br>{reset_url}</p>
+    <p>This link expires in 24 hours.</p>
+    <p>If you didn't request this, please ignore this email.</p>
+    """
+    return send_email(user.email, subject, html, text)
+
+def init_oauth():
+    """Initialize OAuth only when needed with caching"""
+    global _oauth, _google, _oauth_initialized
+    
+    if _oauth_initialized:
+        return _oauth, _google
+    
+    try:
+        # Use cached import for OAuth
+        authlib = get_cached_module('authlib')
+        if not authlib:
+            raise ImportError("Authlib not available")
+        
+        from authlib.integrations.flask_client import OAuth
+        _oauth = OAuth(app)
+        
+        # Check if Google OAuth credentials are configured
+        if (app.config['GOOGLE_CLIENT_ID'] and app.config['GOOGLE_CLIENT_SECRET'] and 
+            app.config['GOOGLE_CLIENT_ID'] != 'your-google-client-id-here' and 
+            app.config['GOOGLE_CLIENT_SECRET'] != 'your-google-client-secret-here'):
+            
+            _google = _oauth.register(
+                name='google',
+                client_id=app.config['GOOGLE_CLIENT_ID'],
+                client_secret=app.config['GOOGLE_CLIENT_SECRET'],
+                server_metadata_url='https://accounts.google.com/.well-known/openid-configuration',
+                client_kwargs={
+                    'scope': 'openid email profile'
+                }
+            )
+            print("✅ Google OAuth configured successfully")
+        else:
+            print("⚠️  Google OAuth not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET environment variables.")
+            _google = None
+    except ImportError:
+        print("⚠️  Authlib not available. OAuth features disabled.")
+        _oauth = None
+        _google = None
+    except Exception as e:
+        print(f"⚠️  OAuth initialization failed: {e}")
+        _oauth = None
+        _google = None
+    
+    _oauth_initialized = True
+    return _oauth, _google
+
+def get_oauth():
+    """Get OAuth instance, initializing if needed"""
+    oauth, google = init_oauth()
+    return oauth
+
+def get_google():
+    """Get Google OAuth instance, initializing if needed"""
+    oauth, google = init_oauth()
+    return google
 
 # Helper functions for user actions
 def record_activity(user_id, activity_type, points_earned, description):
@@ -1795,6 +1956,67 @@ def login():
     
     return render_template('login.html')
 
+@app.route('/forgot-password', methods=['GET', 'POST'])
+def forgot_password():
+    if request.method == 'POST':
+        email = request.form.get('email')
+        if not email:
+            return render_template('forgot_password.html', error='Please enter your email address.')
+        
+        user = User.query.filter_by(email=email).first()
+        if user:
+            try:
+                send_password_reset_email(user)
+            except Exception as e:
+                print(f"Failed to send password reset email: {e}")
+        
+        # Always show success message for security (don't reveal if email exists)
+        return render_template('forgot_password.html', success='If an account with that email exists, we have sent a password reset link.')
+    
+    return render_template('forgot_password.html')
+
+@app.route('/reset-password', methods=['GET', 'POST'])
+def reset_password():
+    token = request.args.get('token', '')
+    if not token:
+        return render_template('login.html', error='Invalid reset link.')
+    
+    # Verify token
+    data = verify_password_reset_token(token)
+    if not data:
+        return render_template('login.html', error='Reset link is invalid or expired.')
+    
+    user = db.session.get(User, data.get('user_id'))
+    if not user or user.email != data.get('email'):
+        return render_template('login.html', error='Invalid reset link.')
+    
+    # Check if token matches and is not expired
+    if not user.reset_token or user.reset_token != token:
+        return render_template('login.html', error='Invalid reset link.')
+    
+    if user.reset_token_expires and user.reset_token_expires < datetime.utcnow():
+        return render_template('login.html', error='Reset link has expired.')
+    
+    if request.method == 'POST':
+        password = request.form.get('password')
+        confirm_password = request.form.get('confirm_password')
+        
+        if not password or len(password) < 6:
+            return render_template('reset_password.html', token=token, error='Password must be at least 6 characters long.')
+        
+        if password != confirm_password:
+            return render_template('reset_password.html', token=token, error='Passwords do not match.')
+        
+        # Update password and clear reset token
+        user.password_hash = generate_password_hash(password)
+        user.reset_token = None
+        user.reset_token_expires = None
+        db.session.commit()
+        
+        return render_template('login.html', error='Password reset successfully. You can now sign in with your new password.')
+    
+    return render_template('reset_password.html', token=token)
+
 @app.route('/verify-email')
 def verify_email():
     token = request.args.get('token', '')
@@ -1869,7 +2091,7 @@ def logout():
 @app.route('/login/google')
 def google_login():
     """Initiate Google OAuth login"""
-    init_oauth()  # Initialize OAuth if not already done
+    google = get_google()  # Get Google OAuth instance
     if not google:
         return render_template('login.html', error='Google OAuth is not configured. Please contact the administrator.')
     
@@ -1883,7 +2105,7 @@ def google_login():
 @app.route('/callback/google')
 def google_callback():
     """Handle Google OAuth callback"""
-    init_oauth()  # Initialize OAuth if not already done
+    google = get_google()  # Get Google OAuth instance
     if not google:
         return render_template('login.html', error='Google OAuth is not configured. Please contact the administrator.')
     
@@ -2414,8 +2636,8 @@ def get_leaderboard():
         page = request.args.get('page', 1, type=int)
         per_page = request.args.get('per_page', 50, type=int)
         
-        # Get all users ordered by points (limit to top users for performance)
-        users_query = User.query.order_by(User.points.desc()).limit(1000)  # Limit to top 1000 users
+        # Get all users ordered by points
+        users_query = User.query.order_by(User.points.desc())
         pagination = users_query.paginate(page=page, per_page=per_page, error_out=False)
         users = pagination.items
         

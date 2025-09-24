@@ -21,6 +21,10 @@ class User(UserMixin, db.Model):
     email_verification_token = db.Column(db.String(255), nullable=True)
     email_verified_at = db.Column(db.DateTime, nullable=True)
     
+    # Password reset fields
+    reset_token = db.Column(db.String(255), nullable=True)
+    reset_token_expires = db.Column(db.DateTime, nullable=True)
+    
     def get_badges(self):
         return json.loads(self.badges)
     
