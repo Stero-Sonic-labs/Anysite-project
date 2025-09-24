@@ -51,10 +51,17 @@ app.config['SQLALCHEMY_DATABASE_URI'] = database_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 # Rate limiting configuration
+# Prefer external storage via env (e.g., Redis); fallback to in-memory
+_ratelimit_storage_uri = (
+    os.environ.get('RATELIMIT_STORAGE_URI')
+    or os.environ.get('REDIS_URL')
+    or 'memory://'
+)
 limiter = Limiter(
     get_remote_address,
     app=app,
-    default_limits=["100 per minute", "200 per day"]
+    storage_uri=_ratelimit_storage_uri,
+    default_limits=["60 per minute", "200 per day"]
 )
 
 # Mail configuration (use environment variables)
@@ -1451,6 +1458,7 @@ def test_webhook():
 @app.route('/api/agent/chat', methods=['POST'])
 @login_required
 @limiter.limit("10 per day", key_func=lambda: str(current_user.id) if current_user.is_authenticated else get_remote_address())
+@limiter.limit("10 per minute")
 def agent_chat():
     data = request.get_json() or {}
     user_input = (data.get('message') or '').strip()
