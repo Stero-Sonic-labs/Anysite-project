@@ -20,3 +20,4 @@ Flask-Mail==0.9.1
 # Production dependencies
 psycopg2-binary==2.9.7
 gunicorn==21.2.0
+redis>=4.5

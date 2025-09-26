@@ -5,6 +5,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_limiter.errors import RateLimitExceeded
+from werkzeug.middleware.proxy_fix import ProxyFix
 # Flask-Mail will be imported lazily when needed
 from models import db, User, Tool, Prompt, Post, Category, ToolBookmark, PromptBookmark, ToolVote, PromptVote, PostVote, FollowedCategory, UserActivity, UserNotification, PromptLike, PostLike, ToolReview, PostComment, CommentLike
 import json
@@ -57,8 +58,25 @@ _ratelimit_storage_uri = (
     or os.environ.get('REDIS_URL')
     or 'memory://'
 )
+
+# Configure ProxyFix for Cloudflare
+app.wsgi_app = ProxyFix(
+    app.wsgi_app,
+    x_for=1, x_proto=1, x_host=1, x_port=1, x_prefix=1
+)
+
+# Custom key function to get real client IP from Cloudflare
+def get_real_ip():
+    # Prefer CF-Connecting-IP, fallback to remote_addr
+    real_ip = request.headers.get('CF-Connecting-IP', request.remote_addr)
+    print(f"DEBUG - Remote Address: {request.remote_addr}")
+    print(f"DEBUG - Real IP: {real_ip}")
+    print(f"DEBUG - CF-Connecting-IP: {request.headers.get('CF-Connecting-IP', 'None')}")
+    print(f"DEBUG - X-Forwarded-For: {request.headers.get('X-Forwarded-For', 'None')}")
+    return real_ip
+
 limiter = Limiter(
-    get_remote_address,
+    get_real_ip,  # Use our custom function instead of get_remote_address
     app=app,
     storage_uri=_ratelimit_storage_uri,
     default_limits=["60 per minute", "200 per day"]
