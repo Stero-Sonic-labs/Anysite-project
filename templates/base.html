@@ -37,9 +37,9 @@
     {% block canonical %}<link rel="canonical" href="{{ request.base_url }}">{% endblock %}
     
     <!-- Favicon and Icons -->
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32x32.png') }}">
-    <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='favicon-16x16.png') }}">
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='favicon.svg') }}">
     <link rel="manifest" href="{{ url_for('static', filename='site.webmanifest') }}">
     
     <!-- Theme Color -->
@@ -119,10 +119,8 @@
             <div class="flex justify-between items-center h-16">
                 <!-- Logo -->
                 <a href="{{ url_for('home') }}" class="flex items-center space-x-2" aria-label="Homepage">
-                    <div class="w-8 h-8 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
-                        <span class="text-white font-bold text-sm">AI</span>
-                    </div>
-                    <span class="text-xl font-bold text-gray-900 dark:text-white">Tools Hub</span>
+                    <img src="{{ url_for('static', filename='logo-icon.svg') }}" alt="ANY SITE HUB Logo" class="h-8 w-8">
+                    <span class="hidden sm:block text-xl font-bold text-gray-900 dark:text-white">ANY SITE HUB</span>
                 </a>
                 <!-- Desktop Navigation -->
                 <div class="hidden md:flex items-center space-x-8">

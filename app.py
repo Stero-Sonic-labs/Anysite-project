@@ -156,11 +156,19 @@ def handle_rate_limit_exceeded(e):
     # If the request is for an API route, return JSON
     path = request.path or ''
     if path.startswith('/api/'):
-        return jsonify({
-            'success': False,
-            'message': 'Too many requests. Please slow down.',
-            'error': 'rate_limited'
-        }), 429
+        # Check if this is the agent chat endpoint with daily limit
+        if path == '/api/agent/chat':
+            return jsonify({
+                'success': False,
+                'message': 'You have ran out of credits try again tomorrow',
+                'error': 'rate_limited'
+            }), 429
+        else:
+            return jsonify({
+                'success': False,
+                'message': 'Too many requests. Please slow down.',
+                'error': 'rate_limited'
+            }), 429
     # Fallback to default behavior for non-API routes
     return ("Too Many Requests", 429)
 
