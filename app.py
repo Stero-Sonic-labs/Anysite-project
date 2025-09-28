@@ -2189,6 +2189,17 @@ def logout():
     logout_user()
     return redirect(url_for('home'))
 
+# Legal Pages
+@app.route('/privacy')
+def privacy():
+    """Privacy Policy page"""
+    return render_template('privacy_terms.html')
+
+@app.route('/terms')
+def terms():
+    """Terms of Service page"""
+    return render_template('privacy_terms.html')
+
 # Google OAuth Routes
 @app.route('/login/google')
 def google_login():
