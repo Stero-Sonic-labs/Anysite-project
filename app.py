@@ -569,22 +569,64 @@ def robots_txt():
     content = "\n".join(lines)
     return app.response_class(response=content, status=200, mimetype='text/plain')
 
-# Favicon routes - return 204 No Content to prevent 404 errors
+# Favicon routes - serve actual favicon files
 @app.route('/favicon.ico')
 def favicon():
-    return '', 204
+    return send_from_directory(
+        os.path.join(app.root_path, 'static'),
+        'favicon.ico', mimetype='image/vnd.microsoft.icon'
+    )
 
 @app.route('/favicon-16x16.png')
 def favicon_16():
-    return '', 204
+    return send_from_directory(
+        os.path.join(app.root_path, 'static'),
+        'favicon-16x16.png', mimetype='image/png'
+    )
 
 @app.route('/favicon-32x32.png')
 def favicon_32():
-    return '', 204
+    return send_from_directory(
+        os.path.join(app.root_path, 'static'),
+        'favicon-32x32.png', mimetype='image/png'
+    )
 
 @app.route('/apple-touch-icon.png')
 def apple_touch_icon():
-    return '', 204
+    return send_from_directory(
+        os.path.join(app.root_path, 'static'),
+        'apple-touch-icon.png', mimetype='image/png'
+    )
+
+# Android Chrome icons for PWA
+@app.route('/android-chrome-192x192.png')
+def android_chrome_192():
+    return send_from_directory(
+        os.path.join(app.root_path, 'static'),
+        'android-chrome-192x192.png', mimetype='image/png'
+    )
+
+@app.route('/android-chrome-512x512.png')
+def android_chrome_512():
+    return send_from_directory(
+        os.path.join(app.root_path, 'static'),
+        'android-chrome-512x512.png', mimetype='image/png'
+    )
+
+# Additional favicon formats
+@app.route('/favicon.svg')
+def favicon_svg():
+    return send_from_directory(
+        os.path.join(app.root_path, 'static'),
+        'favicon.svg', mimetype='image/svg+xml'
+    )
+
+@app.route('/logo.svg')
+def logo_svg():
+    return send_from_directory(
+        os.path.join(app.root_path, 'static'),
+        'logo.svg', mimetype='image/svg+xml'
+    )
 
 @app.route('/sitemap.xml')
 def sitemap():
