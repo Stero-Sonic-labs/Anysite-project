@@ -59,6 +59,16 @@ _ratelimit_storage_uri = (
     or 'memory://'
 )
 
+# Force memory storage for development if Redis is not available
+if _ratelimit_storage_uri.startswith('redis://') or _ratelimit_storage_uri.startswith('rediss://'):
+    try:
+        import redis
+        r = redis.from_url(_ratelimit_storage_uri)
+        r.ping()  # Test connection
+    except:
+        print("⚠️  Redis connection failed, falling back to memory storage")
+        _ratelimit_storage_uri = 'memory://'
+
 # Configure ProxyFix for Cloudflare
 app.wsgi_app = ProxyFix(
     app.wsgi_app,
@@ -75,12 +85,23 @@ def get_real_ip():
     print(f"DEBUG - X-Forwarded-For: {request.headers.get('X-Forwarded-For', 'None')}")
     return real_ip
 
-limiter = Limiter(
-    get_real_ip,  # Use our custom function instead of get_remote_address
-    app=app,
-    storage_uri=_ratelimit_storage_uri,
-    default_limits=["60 per minute", "200 per day"]
-)
+# Initialize limiter with fallback to memory storage
+try:
+    limiter = Limiter(
+        get_real_ip,  # Use our custom function instead of get_remote_address
+        app=app,
+        storage_uri=_ratelimit_storage_uri,
+        default_limits=["60 per minute", "200 per day"]
+    )
+    print(f"✅ Rate limiting configured with storage: {_ratelimit_storage_uri}")
+except Exception as e:
+    print(f"⚠️  Rate limiting storage failed, using memory fallback: {e}")
+    limiter = Limiter(
+        get_real_ip,
+        app=app,
+        storage_uri='memory://',
+        default_limits=["60 per minute", "200 per day"]
+    )
 
 # Mail configuration (use environment variables)
 app.config['MAIL_SERVER'] = os.environ.get('SMTP_HOST', '')
