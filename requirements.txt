@@ -18,6 +18,8 @@ python-dotenv==1.0.0
 Flask-Mail==0.9.1
 
 # Production dependencies
-psycopg2-binary==2.9.7
+psycopg2[gevent]==2.9.7
 gunicorn==21.2.0
 redis>=4.5
+gevent==22.10.2
+greenlet>=2.0.0

@@ -180,6 +180,21 @@
         75% { transform: rotate(10deg); }
         100% { transform: rotate(0deg); }
       }
+      /* Moving text animation */
+      .moving-text-container {
+        overflow: hidden;
+        white-space: nowrap;
+        position: relative;
+      }
+      .moving-text {
+        display: inline-block;
+        animation: moveText 15s linear infinite;
+        white-space: nowrap;
+      }
+      @keyframes moveText {
+        0% { transform: translateX(100%); }
+        100% { transform: translateX(-100%); }
+      }
     </style>
     {% block head_extra %}{% endblock %}
 </head>

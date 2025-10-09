@@ -12,6 +12,8 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     curl \
+    libpq-dev \
+    postgresql-client \
     && rm -rf /var/lib/apt/lists/*
 
 # Install dependencies first (better layer caching)
@@ -37,6 +39,6 @@ ENV FLASK_ENV=production \
 VOLUME ["/data"]
 
 # Run with gunicorn
-CMD ["gunicorn", "-w", "3", "-b", "0.0.0.0:80", "app:app"]
+CMD ["gunicorn", "-w", "6", "--worker-class", "gevent", "--worker-connections", "1000", "-b", "0.0.0.0:80", "app:app"]
 
 
