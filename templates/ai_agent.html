@@ -67,27 +67,6 @@
                         </div>
                     </div>
 
-                    <!-- Quick Prompts -->
-                    <div class="mb-4">
-                        <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Quick Prompts:</h3>
-                        <div class="flex flex-wrap gap-2">
-                            <button class="quick-prompt px-3 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-sm rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
-                                Write content
-                            </button>
-                            <button class="quick-prompt px-3 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-sm rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
-                                Generate images
-                            </button>
-                            <button class="quick-prompt px-3 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-sm rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
-                                Code assistance
-                            </button>
-                            <button class="quick-prompt px-3 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-sm rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
-                                Marketing tools
-                            </button>
-                            <button class="quick-prompt px-3 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-sm rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
-                                Research help
-                            </button>
-                        </div>
-                    </div>
 
                     <!-- Input Area -->
                     <div class="space-y-3">
@@ -107,17 +86,17 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="flex items-center space-x-3">
+                        <div class="flex items-end space-x-3">
                             <div class="flex-1 relative">
-                                <input
+                                <textarea
                                     id="messageInput"
-                                    type="text"
                                     placeholder="What do you want to achieve? (e.g., create marketing content, generate images, automate tasks...)"
-                                    class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                >
+                                    class="w-full px-4 py-3 pr-12 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white resize-none min-h-[48px] max-h-32 overflow-y-auto"
+                                    rows="1"
+                                ></textarea>
                                 <button
                                     id="sendButton"
-                                    class="absolute right-2 top-1/2 transform -translate-y-1/2 p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                                    class="absolute right-2 bottom-2 p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
                                 >
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
@@ -165,7 +144,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const sendButton = document.getElementById('sendButton');
     const chatMessages = document.getElementById('chatMessages');
     const taskType = document.getElementById('taskType');
-    const quickPrompts = document.querySelectorAll('.quick-prompt');
 
     // Send message function
     function sendMessage() {
@@ -175,6 +153,7 @@ document.addEventListener('DOMContentLoaded', function() {
         // Add user message
         addMessage(message, 'user');
         messageInput.value = '';
+        messageInput.style.height = 'auto';
 
         // Show typing indicator
         showTypingIndicator();
@@ -369,22 +348,29 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
+    // Auto-resize textarea
+    function autoResize(textarea) {
+        textarea.style.height = 'auto';
+        textarea.style.height = Math.min(textarea.scrollHeight, 128) + 'px'; // Max height of 128px (max-h-32)
+    }
+
     // Event listeners
     sendButton.addEventListener('click', sendMessage);
     
-    messageInput.addEventListener('keypress', function(e) {
-        if (e.key === 'Enter') {
+    messageInput.addEventListener('input', function() {
+        autoResize(this);
+    });
+    
+    messageInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
             sendMessage();
+        } else if (e.key === 'Enter' && e.shiftKey) {
+            // Allow Shift+Enter to create new line (default behavior)
+            return;
         }
     });
 
-    // Quick prompts
-    quickPrompts.forEach(prompt => {
-        prompt.addEventListener('click', function() {
-            messageInput.value = this.textContent;
-            sendMessage();
-        });
-    });
 
     // Focus on input
     messageInput.focus();
