@@ -140,11 +140,16 @@
                                         </div>
                                         {% endif %}
                                         
-                                        <button class="text-gray-400 hover:text-red-500 transition-colors bookmark-post" data-post-id="{{ post.id }}">
-                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path>
-                                            </svg>
-                                        </button>
+                                        <label class="ui-bookmark bookmark-post" data-post-id="{{ post.id }}" title="Bookmark this post">
+                                            <input type="checkbox" {% if post.id in saved_post_ids %}checked{% endif %} />
+                                            <div class="bookmark">
+                                                <svg viewBox="0 0 32 32">
+                                                    <g>
+                                                        <path d="M27 4v27a1 1 0 0 1-1.625.781L16 24.281l-9.375 7.5A1 1 0 0 1 5 31V4a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4z" />
+                                                    </g>
+                                                </svg>
+                                            </div>
+                                        </label>
                                     </div>
 
                                                                          <!-- Post Content -->
@@ -924,20 +929,33 @@ document.addEventListener('DOMContentLoaded', function() {
     // Bookmark functionality
     document.querySelectorAll('.bookmark-post').forEach(btn => {
         btn.addEventListener('click', function() {
-            const postId = this.dataset.postId;
-            const icon = this.querySelector('svg');
-            
-            if (this.classList.contains('bookmarked')) {
-                this.classList.remove('bookmarked');
-                icon.classList.remove('text-red-500', 'fill-current');
-                icon.classList.add('text-gray-400');
-            } else {
-                this.classList.add('bookmarked');
-                icon.classList.add('text-red-500', 'fill-current');
-                icon.classList.remove('text-gray-400');
+            if (!'{{ current_user.is_authenticated }}') {
+                window.location.href = "{{ url_for('login', next=request.url) }}";
+                return;
             }
-            
-            showNotification('Post bookmarked!', 'success');
+            const postId = this.dataset.postId;
+            const checkbox = this.querySelector('input[type="checkbox"]');
+
+            fetch(`/api/bookmark/post/${postId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            })
+            .then(response => {
+                if (response.status === 401) {
+                    window.location.href = "{{ url_for('login', next=request.url) }}";
+                    return null;
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data && data.success) {
+                    if (checkbox) checkbox.checked = data.action === 'bookmark';
+                    showNotification(data.message, 'success');
+                } else if (data) {
+                    showNotification(data.message || 'Error bookmarking post', 'error');
+                }
+            })
+            .catch(() => showNotification('Error bookmarking post. Please try again.', 'error'));
         });
     });
 

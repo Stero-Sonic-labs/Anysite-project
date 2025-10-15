@@ -137,12 +137,17 @@
                                 Visit Website
                             </a>
                             <button id="bookmarkBtn" data-tool-id="{{ tool.id }}" 
-                                    class="inline-flex items-center px-6 py-3 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path>
-                                </svg>
-                                Save Tool
+                                    class="inline-flex items-center px-6 py-3 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                                    style="display: none;"
+                                    >
+                                <!-- This button is now hidden and replaced by the ui-bookmark below, but we keep it for JS to find -->
                             </button>
+                            <label class="ui-bookmark" id="bookmarkLabel" data-tool-id="{{ tool.id }}" title="Bookmark this tool">
+                                <input type="checkbox" id="bookmarkCheckbox" />
+                                <div class="bookmark">
+                                    <svg viewBox="0 0 32 32"><g><path d="M27 4v27a1 1 0 0 1-1.625.781L16 24.281l-9.375 7.5A1 1 0 0 1 5 31V4a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4z" /></g></svg>
+                                </div>
+                            </label>
                         </div>
                     </div>
                 </div>
@@ -320,54 +325,43 @@
 
 {% block scripts %}
 <script>
-// Bookmark functionality
-document.getElementById('bookmarkBtn').addEventListener('click', function() {
-    const toolId = this.dataset.toolId;
-    const icon = this.querySelector('svg');
-    const button = this;
-    
-    // Make API call to bookmark/unbookmark
-    fetch(`/api/bookmark/tool/${toolId}`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            // Toggle bookmark state based on API response
-            if (data.action === 'bookmark') {
-                button.classList.add('bg-blue-600', 'text-white');
-                button.classList.remove('border-gray-300', 'text-gray-700');
-                icon.classList.add('fill-current');
-                button.innerHTML = `
-                    <svg class="w-5 h-5 mr-2 fill-current" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path>
-                    </svg>
-                    Saved
-                `;
-            } else {
-                button.classList.remove('bg-blue-600', 'text-white');
-                button.classList.add('border-gray-300', 'text-gray-700');
-                icon.classList.remove('fill-current');
-                button.innerHTML = `
-                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path>
-                    </svg>
-                    Save Tool
-                `;
+document.addEventListener('DOMContentLoaded', function() {
+    const toolId = {{ tool.id }};
+
+    // Bookmark functionality
+    const bookmarkLabel = document.getElementById('bookmarkLabel');
+    const bookmarkCheckbox = document.getElementById('bookmarkCheckbox');
+
+    // Initial state
+    fetch(`/api/tool/${toolId}/bookmark_status`)
+        .then(res => res.json())
+        .then(data => {
+            if (data.is_bookmarked) {
+                bookmarkCheckbox.checked = true;
             }
-            
-            showNotification(data.message, 'success');
-        } else {
+        });
+
+    bookmarkLabel.addEventListener('click', function() {
+        fetch(`/api/bookmark/tool/${toolId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                bookmarkCheckbox.checked = data.action === 'bookmark';
+                showNotification(data.message, 'success');
+            } else {
+                showNotification(data.message || 'Error bookmarking tool', 'error');
+                // Revert checkbox state on failure
+                bookmarkCheckbox.checked = !bookmarkCheckbox.checked;
+            }
+        })
+        .catch(() => {
             showNotification('Error bookmarking tool', 'error');
-        }
-    })
-    .catch(error => {
-        showNotification('Error bookmarking tool', 'error');
+            bookmarkCheckbox.checked = !bookmarkCheckbox.checked;
+        });
     });
-});
 
 // Notification helper
 function showNotification(message, type) {
@@ -389,7 +383,6 @@ function showNotification(message, type) {
 }
 
 // Reviews functionality
-document.addEventListener('DOMContentLoaded', function() {
     const toolId = {{ tool.id }};
     const reviewsContainer = document.getElementById('reviewsContainer');
     const noReviews = document.getElementById('noReviews');

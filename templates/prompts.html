@@ -145,17 +145,25 @@
                         </div>
                     </div>
                     {% if current_user.is_authenticated %}
-                    <button class="text-gray-400 hover:text-red-500 transition-colors bookmark-prompt" data-prompt-id="{{ prompt.id }}" title="Bookmark this prompt">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path>
-                        </svg>
-                    </button>
+                    <label class="ui-bookmark bookmark-prompt" data-prompt-id="{{ prompt.id }}" title="Bookmark this prompt">
+                        <input type="checkbox" {% if prompt.id in saved_prompt_ids %}checked{% endif %} />
+                        <div class="bookmark">
+                            <svg viewBox="0 0 32 32">
+                                <g><path d="M27 4v27a1 1 0 0 1-1.625.781L16 24.281l-9.375 7.5A1 1 0 0 1 5 31V4a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4z" /></g>
+                            </svg>
+                        </div>
+                    </label>
                     {% else %}
-                    <button class="text-gray-400 hover:text-red-500 transition-colors bookmark-prompt-login" title="Login to bookmark this prompt" data-login-url="{{ url_for('login') }}">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path>
-                        </svg>
-                    </button>
+                    <a href="{{ url_for('login', next=request.url) }}" title="Login to bookmark">
+                        <label class="ui-bookmark">
+                            <input type="checkbox" disabled />
+                            <div class="bookmark">
+                                <svg viewBox="0 0 32 32">
+                                    <g><path d="M27 4v27a1 1 0 0 1-1.625.781L16 24.281l-9.375 7.5A1 1 0 0 1 5 31V4a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4z" /></g>
+                                </svg>
+                            </div>
+                        </label>
+                    </a>
                     {% endif %}
                 </div>
 
@@ -983,6 +991,47 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
+    // Bookmark functionality
+    document.querySelectorAll('.bookmark-prompt').forEach(btn => {
+        btn.addEventListener('click', function() {
+            if (!'{{ current_user.is_authenticated }}') {
+                window.location.href = "{{ url_for('login', next=request.url) }}";
+                return;
+            }
+            const promptId = this.dataset.promptId;
+            const checkbox = this.querySelector('input[type="checkbox"]');
+            
+            // Make API call to bookmark/unbookmark
+            fetch(`/api/bookmark/prompt/${promptId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            })
+            .then(response => {
+                if (response.status === 401) {
+                    window.location.href = "{{ url_for('login', next=request.url) }}";
+                    return null;
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data && data.success) {
+                    // Toggle bookmark state based on API response
+                    if (checkbox) {
+                        checkbox.checked = data.action === 'bookmark';
+                    }
+                    showNotification(data.message, 'success');
+                } else if (data) {
+                    showNotification(data.message || 'Error bookmarking prompt', 'error');
+                }
+            })
+            .catch(error => {
+                showNotification('Error bookmarking prompt. Please try again.', 'error');
+            });
+        });
+    });
+
     // Copy prompt functionality
     document.querySelectorAll('.copy-prompt').forEach(btn => {
         btn.addEventListener('click', function() {
@@ -1325,56 +1374,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 </div>
             `;
         }, 2000);
-    });
-
-    // Bookmark functionality
-    document.querySelectorAll('.bookmark-prompt').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const promptId = this.dataset.promptId;
-            const icon = this.querySelector('svg');
-            
-            // Make API call to bookmark/unbookmark
-            fetch(`/api/bookmark/prompt/${promptId}`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                }
-            })
-            .then(response => {
-                if (response.status === 401) {
-                    // User not authenticated
-                    showNotification('Please log in to bookmark prompts', 'warning');
-                    return null;
-                }
-                if (response.status === 404) {
-                    showNotification('Prompt not found', 'error');
-                    return null;
-                }
-                return response.json();
-            })
-            .then(data => {
-                if (data && data.success) {
-                    // Toggle bookmark state based on API response
-                    if (data.action === 'bookmark') {
-                        this.classList.add('bookmarked');
-                        icon.classList.add('text-red-500', 'fill-current');
-                        icon.classList.remove('text-gray-400');
-                    } else {
-                        this.classList.remove('bookmarked');
-                        icon.classList.remove('text-red-500', 'fill-current');
-                        icon.classList.add('text-gray-400');
-                    }
-                    
-                    showNotification(data.message, 'success');
-                } else if (data) {
-                    showNotification(data.message || 'Error bookmarking prompt', 'error');
-                }
-            })
-            .catch(error => {
-                console.error('Bookmark error:', error);
-                showNotification('Error bookmarking prompt. Please try again.', 'error');
-            });
-        });
     });
 
     // Enhanced Load More Functionality

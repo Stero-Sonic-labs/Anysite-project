@@ -198,9 +198,29 @@
                     </div>
                     <button class="text-gray-400 hover:text-red-500 transition-colors bookmark-btn" data-tool-id="{{ tool.id }}">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    {% if current_user.is_authenticated %}
+                    <button class="bookmark-btn inline-flex items-center space-x-1.5 px-2.5 py-1 text-xs font-medium rounded-md transition-colors 
+                        {% if tool.id in saved_tool_ids %}
+                            bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300
+                        {% else %}
+                            bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600
+                        {% endif %}"
+                        data-tool-id="{{ tool.id }}">
+                        <svg class="w-4 h-4 bookmark-icon
+                            {% if tool.id in saved_tool_ids %}
+                                fill-current
+                            {% endif %}" 
+                            fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path>
                         </svg>
+                        <span class="bookmark-text">{% if tool.id in saved_tool_ids %}Saved{% else %}Save{% endif %}</span>
                     </button>
+                    {% else %}
+                    <a href="{{ url_for('login', next=request.url) }}" class="inline-flex items-center space-x-1.5 px-2.5 py-1 text-xs font-medium rounded-md transition-colors bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path></svg>
+                        <span>Save</span>
+                    </a>
+                    {% endif %}
                 </div>
 
                 <!-- Tool Description -->
@@ -411,8 +431,13 @@
     // Bookmark Functionality
     document.querySelectorAll('.bookmark-btn').forEach(btn => {
         btn.addEventListener('click', function() {
+            if (!'{{ current_user.is_authenticated }}') {
+                window.location.href = "{{ url_for('login', next=request.url) }}";
+                return;
+            }
+
             const toolId = this.dataset.toolId;
-            const icon = this.querySelector('svg');
+            const checkbox = this.querySelector('input[type="checkbox"]');
             
             // Make API call to bookmark/unbookmark
             fetch(`/api/bookmark/tool/${toolId}`, {
@@ -421,22 +446,21 @@
                     'Content-Type': 'application/json',
                 }
             })
-            .then(response => response.json())
+            .then(response => {
+                if (response.status === 401) {
+                    window.location.href = "{{ url_for('login', next=request.url) }}";
+                    return null;
+                }
+                return response.json();
+            })
             .then(data => {
-                if (data.success) {
+                if (data && data.success) {
                     // Toggle bookmark state based on API response
-                    if (data.action === 'bookmark') {
-                        this.classList.add('bookmarked');
-                        icon.classList.add('text-red-500', 'fill-current');
-                        icon.classList.remove('text-gray-400');
-                    } else {
-                        this.classList.remove('bookmarked');
-                        icon.classList.remove('text-red-500', 'fill-current');
-                        icon.classList.add('text-gray-400');
+                    if (checkbox) {
+                        checkbox.checked = data.action === 'bookmark';
                     }
-                    
                     showNotification(data.message, 'success');
-                } else {
+                } else if (data) {
                     showNotification('Error bookmarking tool', 'error');
                 }
             })
