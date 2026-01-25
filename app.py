@@ -3482,6 +3482,31 @@ def saved_items():
         'prompts': saved_prompts
     })
 
+# Internal API endpoint for tool ingestion
+@app.route('/internal/tools/ingest', methods=['POST'])
+def ingest_tool_endpoint():
+    """
+    Internal API endpoint to ingest a new tool into the database.
+    Calls the ingest_tool() function from ingestion.py
+    """
+    from ingestion import ingest_tool
+    
+    # Read JSON from request
+    data = request.get_json()
+    
+    if not data:
+        return jsonify({"error": "No JSON data provided"}), 400
+    
+    # Call ingest_tool function
+    result, success = ingest_tool(data)
+    
+    # Return appropriate response
+    if success:
+        return jsonify(result), 201
+    else:
+        return jsonify(result), 400
+
+
 if __name__ == '__main__':
     with app.app_context():
         db.create_all()
