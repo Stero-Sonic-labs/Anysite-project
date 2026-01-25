@@ -163,6 +163,35 @@
             </div>
         </div>
 
+        <!-- No Results State -->
+        {% if tools|length == 0 %}
+        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-12 text-center">
+            <svg class="mx-auto h-16 w-16 text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-2">No tools found</h3>
+            <p class="text-gray-600 dark:text-gray-400 mb-6">
+                {% if search %}
+                    No tools match your search for "<span class="font-medium">{{ search }}</span>".
+                {% elif selected_category != 'All' or selected_pricing != 'All' %}
+                    No tools match your current filters.
+                {% else %}
+                    No tools available in the directory yet.
+                {% endif %}
+            </p>
+            <div class="flex items-center justify-center space-x-3">
+                <button onclick="window.location.href='{{ url_for('categories') }}'" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                    Clear All Filters
+                </button>
+                {% if search %}
+                <button onclick="document.getElementById('searchInput').value=''; window.location.href='{{ url_for('categories') }}'" class="px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+                    Clear Search
+                </button>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
         <!-- Tools Grid/List View -->
         <div id="toolsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {% for tool in tools %}
@@ -241,6 +270,27 @@
                         {{ tool.category }}
                     </span>
                 </div>
+
+                <!-- Tags Display -->
+                {% set tool_tags = tool.tags.split(',') if tool.tags and ',' in tool.tags else [tool.tags] if tool.tags else [] %}
+                {% if tool_tags|length > 0 %}
+                <div class="mb-4">
+                    <div class="flex flex-wrap gap-1">
+                        {% for tag in tool_tags[:4] %}
+                        {% if tag and tag.strip() %}
+                        <span class="px-2 py-1 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-xs rounded-full">
+                            {{ tag.strip() }}
+                        </span>
+                        {% endif %}
+                        {% endfor %}
+                        {% if tool_tags|length > 4 %}
+                        <span class="px-2 py-1 bg-gray-50 dark:bg-gray-600 text-gray-500 dark:text-gray-400 text-xs rounded-full">
+                            +{{ tool_tags|length - 4 }}
+                        </span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
 
                 <!-- Features Preview -->
                 <div class="mb-4">
