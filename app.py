@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, jsonify, redirect, url_for, session, send_from_directory
+from flask import Flask, render_template, request, jsonify, redirect, url_for, session, send_from_directory, flash
 from sqlalchemy import text
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -8,6 +8,7 @@ from flask_limiter.errors import RateLimitExceeded
 from werkzeug.middleware.proxy_fix import ProxyFix
 # Flask-Mail will be imported lazily when needed
 from models import db, User, Tool, Prompt, Post, Category, ToolBookmark, PromptBookmark, ToolVote, PromptVote, PostVote, FollowedCategory, UserActivity, UserNotification, PromptLike, PostLike, ToolReview, PostComment, CommentLike
+from ingestion import ingest_tool
 import json
 import os
 import math
@@ -729,6 +730,43 @@ def sitemap():
         return f"Error generating sitemap: {str(e)}", 500
 
 # Routes
+# Admin Routes
+# Admin Routes
+@app.route('/admin/add-tool', methods=['GET', 'POST'])
+def admin_add_tool():
+    # Fetch existing categories for the dropdown
+    category_names = db.session.query(Tool.category).distinct().order_by(Tool.category).all()
+    categories = [c[0] for c in category_names if c[0]]
+
+    if request.method == 'POST':
+        name = request.form.get('name')
+        website = request.form.get('website')
+        short_description = request.form.get('short_description')
+        description = request.form.get('description')
+        category = request.form.get('category')
+        pricing = request.form.get('pricing')
+        tags_str = request.form.get('tags', '')
+        
+        data = {
+            "name": name,
+            "website": website,
+            "short_description": short_description,
+            "description": description,
+            "category": category,
+            "pricing": pricing,
+            "tags": [t.strip() for t in tags_str.split(',') if t.strip()]
+        }
+        
+        result, success = ingest_tool(data)
+        
+        if success:
+            flash(f"Success! Tool '{name}' added.", 'success')
+            return redirect(url_for('admin_add_tool'))
+        else:
+            flash(f"Error: {result.get('error')}", 'error')
+            
+    return render_template('admin_add_tool.html', categories=categories)
+
 @app.route('/')
 def home():
     try:
