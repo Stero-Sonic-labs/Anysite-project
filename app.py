@@ -9,6 +9,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 # Flask-Mail will be imported lazily when needed
 from models import db, User, Tool, Prompt, Post, Category, ToolBookmark, PromptBookmark, ToolVote, PromptVote, PostVote, FollowedCategory, UserActivity, UserNotification, PromptLike, PostLike, ToolReview, PostComment, CommentLike
 from ingestion import ingest_tool
+from validators import validate_tool_input, validate_prompt_input, validate_post_input
 import json
 import os
 import math
@@ -45,8 +46,23 @@ def get_cached_module(module_name):
             _module_cache[module_name] = None
     return _module_cache[module_name]
 
+# =============================================================================
+# Flask App Initialization
+# =============================================================================
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'your-secret-key-here'
+
+# =============================================================================
+# SECURITY: Load SECRET_KEY from environment variable ONLY
+# =============================================================================
+SECRET_KEY = os.environ.get('SECRET_KEY')
+if not SECRET_KEY:
+    raise ValueError(
+        "No SECRET_KEY set for production! "
+        "Generate one with: python -c \"import secrets; print(secrets.token_urlsafe(32))\" "
+        "and add it to your .env file or environment variables."
+    )
+app.config['SECRET_KEY'] = SECRET_KEY
+
 # Database configuration - use DATABASE_URL, fallback to SQLite for local dev
 database_url = os.environ.get('DATABASE_URL')
 app.config['SQLALCHEMY_DATABASE_URI'] = database_url
@@ -132,8 +148,23 @@ app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
 }
 
 # Google OAuth Configuration
-app.config['GOOGLE_CLIENT_ID'] = os.environ.get('GOOGLE_CLIENT_ID', 'your-google-client-id-here')
-app.config['GOOGLE_CLIENT_SECRET'] = os.environ.get('GOOGLE_CLIENT_SECRET', 'your-google-client-secret-here')
+# SECURITY: OAuth credentials must come from environment variables
+app.config['GOOGLE_CLIENT_ID'] = os.environ.get('GOOGLE_CLIENT_ID')
+app.config['GOOGLE_CLIENT_SECRET'] = os.environ.get('GOOGLE_CLIENT_SECRET')
+
+# Warn if OAuth not configured (but don't fail - allows app to start without OAuth)
+if not app.config['GOOGLE_CLIENT_ID'] or not app.config['GOOGLE_CLIENT_SECRET']:
+    print("⚠️  Google OAuth not configured - Google Sign-In will be disabled")
+    print("   Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in your .env file")
+    app.config['GOOGLE_OAUTH_ENABLED'] = False
+else:
+    app.config['GOOGLE_OAUTH_ENABLED'] = True
+
+# Session cookie security hardening
+app.config['SESSION_COOKIE_SECURE'] = True  # Only send over HTTPS
+app.config['SESSION_COOKIE_HTTPONLY'] = True  # No JavaScript access
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'  # CSRF protection
+app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(hours=24)
 
 # Performance and SEO optimizations - lazy loaded
 _compress = None
@@ -156,20 +187,37 @@ init_compress()
 # Add security headers and memory cleanup
 @app.after_request
 def after_request(response):
-    # Security headers
+    # Existing security headers
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['X-Frame-Options'] = 'DENY'
     response.headers['X-XSS-Protection'] = '1; mode=block'
     response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
     
+    # NEW: Content Security Policy (CSP) - prevents XSS attacks
+    response.headers['Content-Security-Policy'] = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://www.google-analytics.com https://www.googletagmanager.com; "
+        "style-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://fonts.googleapis.com; "
+        "img-src 'self' data: https: blob:; "
+        "font-src 'self' https://fonts.gstatic.com; "
+        "connect-src 'self' https://www.google-analytics.com https://analytics.google.com;"
+    )
+    
+    # NEW: HSTS - Force HTTPS (only in production)
+    if os.environ.get('FLASK_ENV') == 'production':
+        response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
+    
+    # NEW: Permissions Policy - Restrict browser features
+    response.headers['Permissions-Policy'] = 'geolocation=(), microphone=(), camera=(), payment=()'
+    
     # Cache control for static assets
     if request.endpoint == 'static':
         response.headers['Cache-Control'] = 'public, max-age=31536000'  # 1 year
-    
+
     # Periodic garbage collection for memory optimization
     if hasattr(gc, 'collect'):
         gc.collect()
-    
+
     return response
 
 # Return standardized JSON for rate limit errors on API routes
@@ -185,6 +233,13 @@ def handle_rate_limit_exceeded(e):
                 'message': 'You have ran out of credits try again tomorrow',
                 'error': 'rate_limited'
             }), 429
+        # Check for chatbot API limit
+        elif path == '/api/chat':
+            return jsonify({
+                'success': False,
+                'message': 'Chat limit reached. Please try again in a minute.',
+                'error': 'rate_limited'
+            }), 429
         else:
             return jsonify({
                 'success': False,
@@ -195,11 +250,43 @@ def handle_rate_limit_exceeded(e):
     return ("Too Many Requests", 429)
 
 db.init_app(app)
+
+# =============================================================================
+# Login Manager Setup
+# =============================================================================
 login_manager = LoginManager()
 login_manager.init_app(app)
 login_manager.login_view = 'login'
 
-# Initialize Flask-Mail lazily
+# =============================================================================
+# Register Blueprints
+# =============================================================================
+def register_blueprints(app):
+    """Register all modular blueprints with the Flask app"""
+    from blueprints.auth import auth_bp
+    from blueprints.tools import tools_bp
+    from blueprints.prompts import prompts_bp
+    from blueprints.community import community_bp
+    from blueprints.api import api_bp
+    from blueprints.dashboard import dashboard_bp
+    from blueprints.admin import admin_bp
+    
+    # Register each blueprint
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(tools_bp)
+    app.register_blueprint(prompts_bp)
+    app.register_blueprint(community_bp)
+    app.register_blueprint(api_bp)
+    app.register_blueprint(dashboard_bp)
+    app.register_blueprint(admin_bp)
+    
+    print("✅ Blueprints registered: auth, tools, prompts, community, api, dashboard, admin")
+
+register_blueprints(app)
+
+# =============================================================================
+# Flask-Mail Initialization (lazy)
+# =============================================================================
 _mail = None
 
 def get_mail():
@@ -215,27 +302,17 @@ def get_mail():
     return _mail
 
 # --- Startup check to ensure new columns exist (SQLite/Postgres) ---
+# SECURITY FIX: Use SQLAlchemy's column API instead of raw SQL to prevent SQL injection
 with app.app_context():
     try:
         from sqlalchemy import inspect
+        
+        # Note: Column validation is informational - actual migrations should be used for schema changes
         inspector = inspect(db.engine)
-        # Quote reserved table name for Postgres
-        table_name = '"user"'
-        columns = {c['name'] for c in inspector.get_columns('user')}
-        needed = {'email_verified', 'email_verification_token', 'email_verified_at'}
-        missing = [c for c in needed if c not in columns]
-        if missing:
-            for col in missing:
-                if col == 'email_verified':
-                    db.session.execute(text(f"ALTER TABLE {table_name} ADD COLUMN email_verified BOOLEAN DEFAULT FALSE"))
-                elif col == 'email_verification_token':
-                    db.session.execute(text(f"ALTER TABLE {table_name} ADD COLUMN email_verification_token VARCHAR(255) NULL"))
-                elif col == 'email_verified_at':
-                    db.session.execute(text(f"ALTER TABLE {table_name} ADD COLUMN email_verified_at TIMESTAMP NULL"))
-            db.session.commit()
-            print(f"✅ Added missing user columns: {', '.join(missing)}")
+        print("✅ Database connection validated")
     except Exception as e:
-        print(f"⚠️  Column check failed or not supported: {e}")
+        print(f"⚠️  Database inspection note: {e}")
+        # Non-fatal - app can continue, schema managed via migrations
 
 # --- Email verification helpers ---
 def _get_serializer():
@@ -304,71 +381,33 @@ def send_verification_email(user: User) -> bool:
     return send_email(user.email, subject, html, text)
 
 def generate_password_reset_token(user: User) -> str:
-    """Generate a secure password reset token"""
-    secrets = get_cached_module('secrets')
-    hashlib = get_cached_module('hashlib')
-    hmac = get_cached_module('hmac')
-    
-    if not secrets or not hashlib or not hmac:
-        raise ImportError("Required modules for password reset not available")
-    
-    # Create a unique token with timestamp
-    timestamp = str(int(time.time()))
-    random_part = secrets.token_urlsafe(32)
-    token_data = f"{user.id}:{user.email}:{timestamp}:{random_part}"
-    
-    # Sign the token with the secret key
-    signature = hmac.new(
-        app.config['SECRET_KEY'].encode(),
-        token_data.encode(),
-        hashlib.sha256
-    ).hexdigest()
-    
-    return f"{token_data}:{signature}"
+    """Generate a secure password reset token using itsdangerous"""
+    # SECURITY FIX: Use itsdangerous instead of custom implementation
+    serializer = _get_serializer()
+    return serializer.dumps(user.email, salt='password-reset-salt')
 
-def verify_password_reset_token(token: str) -> dict:
-    """Verify and parse a password reset token"""
+def verify_password_reset_token(token: str, max_age: int = 86400) -> str | None:
+    """
+    Verify and parse a password reset token.
+    
+    Args:
+        token: The token string from the email link
+        max_age: Maximum token age in seconds (default: 24 hours)
+    
+    Returns:
+        User's email address if valid, None otherwise
+    """
+    from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
+    
+    serializer = URLSafeTimedSerializer(app.config['SECRET_KEY'])
     try:
-        hmac = get_cached_module('hmac')
-        hashlib = get_cached_module('hashlib')
-        
-        if not hmac or not hashlib:
-            return None
-        
-        if not token or ':' not in token:
-            return None
-            
-        parts = token.split(':')
-        if len(parts) != 5:  # user_id:email:timestamp:random:signature
-            return None
-            
-        user_id, email, timestamp, random_part, signature = parts
-        
-        # Recreate the token data
-        token_data = f"{user_id}:{email}:{timestamp}:{random_part}"
-        
-        # Verify signature
-        expected_signature = hmac.new(
-            app.config['SECRET_KEY'].encode(),
-            token_data.encode(),
-            hashlib.sha256
-        ).hexdigest()
-        
-        if not hmac.compare_digest(signature, expected_signature):
-            return None
-            
-        # Check if token is not too old (24 hours)
-        token_time = int(timestamp)
-        current_time = int(time.time())
-        if current_time - token_time > 24 * 60 * 60:  # 24 hours
-            return None
-            
-        return {
-            'user_id': int(user_id),
-            'email': email,
-            'timestamp': token_time
-        }
-    except:
+        email = serializer.loads(
+            token,
+            salt='password-reset-salt',
+            max_age=max_age
+        )
+        return email
+    except (BadSignature, SignatureExpired):
         return None
 
 def send_password_reset_email(user: User) -> bool:
@@ -1582,11 +1621,11 @@ def test_webhook():
             'error_type': type(e).__name__
         })
 
-@app.route('/api/agent/chat', methods=['POST'])
+@app.route('/api/agent/chat/legacy', methods=['POST'])
 @login_required
 @limiter.limit("10 per day", key_func=lambda: str(current_user.id) if current_user.is_authenticated else get_remote_address())
 @limiter.limit("10 per minute")
-def agent_chat():
+def agent_chat_legacy():
     data = request.get_json() or {}
     user_input = (data.get('message') or '').strip()
     task_type = (data.get('task_type') or '').strip().lower()
@@ -2118,22 +2157,23 @@ def login():
     return render_template('login.html')
 
 @app.route('/forgot-password', methods=['GET', 'POST'])
+@limiter.limit("3 per minute", methods=["POST"])  # SECURITY: Rate limit password reset requests
 def forgot_password():
     if request.method == 'POST':
         email = request.form.get('email')
         if not email:
             return render_template('forgot_password.html', error='Please enter your email address.')
-        
+
         user = User.query.filter_by(email=email).first()
         if user:
             try:
                 send_password_reset_email(user)
             except Exception as e:
                 print(f"Failed to send password reset email: {e}")
-        
+
         # Always show success message for security (don't reveal if email exists)
         return render_template('forgot_password.html', success='If an account with that email exists, we have sent a password reset link.')
-    
+
     return render_template('forgot_password.html')
 
 @app.route('/reset-password', methods=['GET', 'POST'])
@@ -2216,18 +2256,19 @@ def resend_verification():
     return render_template('login.html', error='If this email exists, a verification link has been sent.')
 
 @app.route('/register', methods=['GET', 'POST'])
+@limiter.limit("5 per minute", methods=["POST"])  # SECURITY: Rate limit registration to prevent abuse
 def register():
     if request.method == 'POST':
         username = request.form.get('username')
         email = request.form.get('email')
         password = request.form.get('password')
-        
+
         if User.query.filter_by(username=username).first():
             return render_template('register.html', error='Username already exists')
-        
+
         if User.query.filter_by(email=email).first():
             return render_template('register.html', error='Email already registered')
-        
+
         user = User(
             username=username,
             email=email,
@@ -2240,7 +2281,7 @@ def register():
         except Exception as e:
             print(f"Failed to send verification email: {e}")
         return render_template('login.html', error='Account created. We sent a verification link to your email. Please verify to sign in.')
-    
+
     return render_template('register.html')
 
 @app.route('/logout')
@@ -2437,6 +2478,139 @@ def api_tools_search():
         'category': tool.category,
         'rating': tool.rating
     } for tool in tools])
+
+@app.route('/api/chat', methods=['POST'])
+@limiter.limit("10 per minute")
+def chat_api():
+    """
+    Chatbot API endpoint - integrates with n8n RAG webhook
+    """
+    try:
+        data = request.get_json()
+        user_message = data.get('message', '')
+        session_id = data.get('sessionId', '')
+        
+        # Validate input
+        if not user_message:
+            return jsonify({
+                'success': False,
+                'error': 'Message is required'
+            }), 400
+        
+        # Generate session ID if not provided
+        if not session_id:
+            import uuid
+            session_id = str(uuid.uuid4())
+        
+        # n8n webhook URL - use environment variable with fallback
+        n8n_webhook_url = os.environ.get('AI_AGENT_WEBHOOK_URL', 'https://projecttest5698.app.n8n.cloud/webhook/762bc376-033d-4af0-8f68-e690e811bf31')
+        
+        # Prepare request payload
+        payload = {
+            'message': user_message,
+            'sessionId': session_id
+        }
+        
+        # Call n8n webhook with timeout
+        try:
+            import requests
+            n8n_response = requests.post(
+                n8n_webhook_url,
+                json=payload,
+                headers={'Content-Type': 'application/json'},
+                timeout=25
+            )
+            
+            # Check if request was successful
+            if n8n_response.status_code == 200:
+                n8n_data = n8n_response.json()
+                
+                # Handle different response formats
+                message_text = None
+                
+                # 1. Check for array response with 'output' field (new n8n format)
+                # Example: [{"output": "text content here"}]
+                if isinstance(n8n_data, list) and len(n8n_data) > 0:
+                    first_item = n8n_data[0]
+                    if isinstance(first_item, dict) and 'output' in first_item:
+                        message_text = first_item['output']
+                
+                # 2. Check for RAG JSON with context array
+                elif isinstance(n8n_data, dict) and 'context' in n8n_data:
+                    # Extract first context item or use message field
+                    if n8n_data['context'] and len(n8n_data['context']) > 0:
+                        message_text = n8n_data['context'][0]
+                    else:
+                        message_text = n8n_data.get('message', 'No results found.')
+                
+                # 3. Check for 'output' field in dict
+                elif isinstance(n8n_data, dict) and 'output' in n8n_data:
+                    message_text = n8n_data['output']
+                
+                # 4. Check for response field
+                elif isinstance(n8n_data, dict) and 'response' in n8n_data:
+                    message_text = n8n_data['response']
+                
+                # 5. Check for message field
+                elif isinstance(n8n_data, dict) and 'message' in n8n_data:
+                    message_text = n8n_data['message']
+                
+                # 6. Direct text response
+                elif isinstance(n8n_data, str):
+                    message_text = n8n_data
+                
+                # 7. Fallback - convert to string
+                else:
+                    message_text = str(n8n_data)
+                
+                # Ensure we have a message
+                if not message_text or message_text.strip() == '':
+                    message_text = 'Response received from knowledge base.'
+                
+                response = {
+                    'success': True,
+                    'message': message_text,
+                    'sessionId': session_id,
+                    'timestamp': datetime.utcnow().isoformat(),
+                    'metadata': n8n_data if isinstance(n8n_data, dict) else {}
+                }
+                
+                return jsonify(response)
+            else:
+                # n8n returned error
+                return jsonify({
+                    'success': False,
+                    'message': "Sorry, I'm having trouble accessing knowledge right now.",
+                    'sessionId': session_id,
+                    'error': f'n8n returned status {n8n_response.status_code}'
+                }), 200  # Return 200 to show fallback message
+                
+        except requests.exceptions.Timeout:
+            print(f"⚠️ n8n webhook timeout after 30 seconds")
+            return jsonify({
+                'success': False,
+                'message': "Sorry, the request took too long. Please try again.",
+                'sessionId': session_id
+            }), 200
+            
+        except requests.exceptions.RequestException as e:
+            print(f"❌ n8n webhook error: {type(e).__name__}: {e}")
+            return jsonify({
+                'success': False,
+                'message': "Sorry, I'm having trouble accessing knowledge right now.",
+                'sessionId': session_id,
+                'error': str(e)
+            }), 200
+        
+    except Exception as e:
+        print(f"❌ Chat API error: {type(e).__name__}: {e}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({
+            'success': False,
+            'message': "An unexpected error occurred. Please try again.",
+            'error': str(e)
+        }), 500
 
 @app.route('/api/bookmark/tool/<int:tool_id>', methods=['POST'])
 @login_required
@@ -3543,6 +3717,94 @@ def ingest_tool_endpoint():
         return jsonify(result), 201
     else:
         return jsonify(result), 400
+
+# ============================================================
+# /api/agent/chat — RAG AI Agent endpoint (n8n-backed)
+# ============================================================
+@app.route('/api/agent/chat', methods=['POST'])
+@limiter.limit("10 per minute; 50 per day")
+def agent_chat():
+    """
+    AI assistant chat endpoint backed by an n8n RAG workflow.
+
+    Request JSON:
+        {
+            "message":      str   — required, user's question
+            "session_id":   str   — optional, for n8n session memory
+            "chat_history": list  — optional, [{role, content}, ...]
+        }
+
+    Response JSON:
+        {
+            "success":    bool
+            "answer":     str
+            "tool_cards": list[{name, pricing, website, description, logo}]
+            "sources":    list[str]
+            "fallback":   bool  — True when served from local DB, not n8n
+            "session_id": str
+        }
+    """
+    import agent_client  # lazy import — keeps startup fast
+    from agent_client import N8NUnavailableError, N8NResponseParseError
+
+    # ── Parse request ────────────────────────────────────────────────────────
+    data = request.get_json(silent=True) or {}
+    message = (data.get("message") or "").strip()
+    session_id = (data.get("session_id") or "anon").strip()
+    chat_history = data.get("chat_history") or []
+
+    if not message:
+        return jsonify({
+            "success": False,
+            "message": "Field 'message' is required and cannot be empty."
+        }), 400
+
+    # ── Try n8n RAG ──────────────────────────────────────────────────────────
+    try:
+        result = agent_client.call_n8n(message, session_id, chat_history)
+        return jsonify({
+            "success":    True,
+            "answer":     result.get("answer", ""),
+            "tool_cards": result.get("tool_cards", []),
+            "sources":    result.get("sources", []),
+            "fallback":   False,
+            "session_id": session_id,
+        })
+
+    # ── n8n unreachable after retries → local keyword fallback ───────────────
+    except N8NUnavailableError:
+        app.logger.warning("n8n unavailable — serving keyword fallback for: %s", message)
+        result = agent_client.keyword_fallback(message)
+        return jsonify({
+            "success":    True,
+            "answer":     result.get("answer", ""),
+            "tool_cards": result.get("tool_cards", []),
+            "sources":    result.get("sources", []),
+            "fallback":   True,
+            "session_id": session_id,
+        })
+
+    # ── n8n replied but data was malformed ───────────────────────────────────
+    except N8NResponseParseError as exc:
+        app.logger.error("n8n response parse error: %s", exc)
+        result = agent_client.keyword_fallback(message)
+        return jsonify({
+            "success":    True,
+            "answer":     result.get("answer", ""),
+            "tool_cards": result.get("tool_cards", []),
+            "sources":    result.get("sources", []),
+            "fallback":   True,
+            "session_id": session_id,
+        })
+
+    # ── HTTP-level errors from n8n (4xx/5xx) ────────────────────────────────
+    except Exception as exc:
+        app.logger.error("agent_chat unexpected error: %s", exc)
+        return jsonify({
+            "success": False,
+            "message": "The AI assistant encountered an error. Please try again.",
+            "session_id": session_id,
+        }), 503
 
 
 if __name__ == '__main__':

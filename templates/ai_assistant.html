@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+
+{% block title %}AI Assistant - ANY SITE HUB{% endblock %}
+
+{% block content %}
+<div
+    class="min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 dark:from-gray-900 dark:via-purple-900 dark:to-blue-900 py-12">
+    <div class="max-w-4xl mx-auto px-4">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-900 dark:text-white mb-4">
+                🤖 AI Assistant
+            </h1>
+            <p class="text-lg text-gray-600 dark:text-gray-300">
+                Ask me anything about AI tools, prompts, and workflows!
+            </p>
+        </div>
+
+        <!-- Chat Container -->
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl overflow-hidden">
+            <!-- Chat Messages -->
+            <div id="chatMessages" class="h-[500px] overflow-y-auto p-6 space-y-4">
+                <!-- Welcome Message -->
+                <div class="flex items-start space-x-3">
+                    <div
+                        class="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
+                        <span class="text-white text-sm">🤖</span>
+                    </div>
+                    <div class="flex-1">
+                        <div class="bg-gray-100 dark:bg-gray-700 rounded-lg p-4">
+                            <p class="text-gray-800 dark:text-gray-200">
+                                Hello! I'm your AI Assistant. I can help you discover AI tools, find the perfect
+                                prompts, and answer questions about AI workflows. How can I assist you today?
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Input Area -->
+            <div class="border-t border-gray-200 dark:border-gray-700 p-4">
+                <form id="chatForm" class="flex space-x-3">
+                    <input type="text" id="messageInput" placeholder="Type your message..."
+                        class="flex-1 px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400"
+                        autocomplete="off" />
+                    <button type="submit" id="sendButton"
+                        class="px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg font-medium hover:from-blue-600 hover:to-purple-700 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed">
+                        Send
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Info Card -->
+        <div class="mt-6 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
+            <p class="text-sm text-blue-800 dark:text-blue-200">
+                💡 <strong>Tip:</strong> Try asking "What are the best AI tools for content creation?" or "Show me
+                prompts for image generation"
+            </p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Session management
+    let sessionId = localStorage.getItem('ai_assistant_session_id') || `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    localStorage.setItem('ai_assistant_session_id', sessionId);
+
+    const chatMessages = document.getElementById('chatMessages');
+    const chatForm = document.getElementById('chatForm');
+    const messageInput = document.getElementById('messageInput');
+    const sendButton = document.getElementById('sendButton');
+
+    // Add message to chat
+    function addMessage(text, isUser = false) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'flex items-start space-x-3' + (isUser ? ' justify-end' : '');
+
+        if (isUser) {
+            messageDiv.innerHTML = `
+            <div class="flex-1 flex justify-end">
+                <div class="bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg p-4 max-w-[80%]">
+                    <p class="text-white">${escapeHtml(text)}</p>
+                </div>
+            </div>
+            <div class="flex-shrink-0 w-8 h-8 rounded-full bg-gray-300 dark:bg-gray-600 flex items-center justify-center">
+                <span class="text-gray-700 dark:text-gray-200 text-sm">👤</span>
+            </div>
+        `;
+        } else {
+            messageDiv.innerHTML = `
+            <div class="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
+                <span class="text-white text-sm">🤖</span>
+            </div>
+            <div class="flex-1">
+                <div class="bg-gray-100 dark:bg-gray-700 rounded-lg p-4">
+                    <p class="text-gray-800 dark:text-gray-200" id="msg_${Date.now()}"></p>
+                </div>
+            </div>
+        `;
+        }
+
+        chatMessages.appendChild(messageDiv);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+
+        return messageDiv.querySelector('p');
+    }
+
+    // Typing indicator
+    function showTypingIndicator() {
+        const indicator = document.createElement('div');
+        indicator.id = 'typingIndicator';
+        indicator.className = 'flex items-start space-x-3';
+        indicator.innerHTML = `
+        <div class="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
+            <span class="text-white text-sm">🤖</span>
+        </div>
+        <div class="flex-1">
+            <div class="bg-gray-100 dark:bg-gray-700 rounded-lg p-4">
+                <div class="flex space-x-2">
+                    <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
+                    <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
+                    <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+                </div>
+            </div>
+        </div>
+    `;
+        chatMessages.appendChild(indicator);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function removeTypingIndicator() {
+        const indicator = document.getElementById('typingIndicator');
+        if (indicator) indicator.remove();
+    }
+
+    // Streaming text effect
+    function streamText(element, text, speed = 30) {
+        let index = 0;
+        element.textContent = '';
+
+        return new Promise((resolve) => {
+            const interval = setInterval(() => {
+                if (index < text.length) {
+                    element.textContent += text[index];
+                    chatMessages.scrollTop = chatMessages.scrollHeight;
+                    index++;
+                } else {
+                    clearInterval(interval);
+                    resolve();
+                }
+            }, speed);
+        });
+    }
+
+    // Escape HTML
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    // Handle form submission
+    chatForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const message = messageInput.value.trim();
+        if (!message) return;
+
+        // Add user message
+        addMessage(message, true);
+        messageInput.value = '';
+        sendButton.disabled = true;
+
+        // Show typing indicator
+        showTypingIndicator();
+
+        try {
+            const response = await fetch('/api/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    message: message,
+                    sessionId: sessionId
+                })
+            });
+
+            const data = await response.json();
+            removeTypingIndicator();
+
+            // Add assistant message with streaming effect
+            const messageElement = addMessage('', false);
+            await streamText(messageElement, data.message || "Sorry, I couldn't process that request.");
+
+            // Update session ID if provided
+            if (data.sessionId) {
+                sessionId = data.sessionId;
+                localStorage.setItem('ai_assistant_session_id', sessionId);
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            removeTypingIndicator();
+            const messageElement = addMessage('', false);
+            await streamText(messageElement, "Sorry, I'm having trouble connecting. Please try again.");
+        } finally {
+            sendButton.disabled = false;
+            messageInput.focus();
+        }
+    });
+
+    // Focus input on load
+    messageInput.focus();
+</script>
+{% endblock %}

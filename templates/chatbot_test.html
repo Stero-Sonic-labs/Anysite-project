@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatbot Test</title>
+    <link rel="stylesheet" href="/static/css/chatbot.css">
+</head>
+
+<body>
+    <h1>Chatbot Test Page</h1>
+    <p>If chatbot appears, it's working!</p>
+
+    <!-- Chatbot Widget -->
+    <div id="chatbot-root"></div>
+
+    <script>
+        // Debug script to check if chatbot-root exists
+        console.log('=== CHATBOT DEBUG ===');
+        console.log('chatbot-root element:', document.getElementById('chatbot-root'));
+        console.log('About to load chatbot.js...');
+    </script>
+
+    <script type="module" src="/static/js/chatbot.js"></script>
+
+    <script>
+        // Check after script loads
+        setTimeout(() => {
+            console.log('After 2 seconds:');
+            console.log('chatbot-root innerHTML:', document.getElementById('chatbot-root').innerHTML);
+        }, 2000);
+    </script>
+</body>
+
+</html>

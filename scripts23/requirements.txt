@@ -1,0 +1,14 @@
+# Requirements for RAG Scripts Collection
+# These are the dependencies needed to run the mock scripts
+
+# Core dependencies
+numpy>=1.24.0
+
+# Optional: For real implementations (commented out for mock version)
+# openai>=1.0.0              # For OpenAI embeddings
+# pinecone-client>=2.2.0     # For Pinecone vector database
+# chromadb>=0.4.0            # For ChromaDB vector database
+# sentence-transformers>=2.2.0  # For local embeddings
+# langchain>=0.1.0           # For RAG framework
+# tiktoken>=0.5.0            # For token counting
+# faiss-cpu>=1.7.4           # For FAISS vector search

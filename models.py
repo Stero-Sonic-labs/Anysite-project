@@ -6,24 +6,31 @@ import json
 db = SQLAlchemy()
 
 class User(UserMixin, db.Model):
+    __tablename__ = 'user'
+    
     id = db.Column(db.Integer, primary_key=True)
-    username = db.Column(db.String(80), unique=True, nullable=False)
-    email = db.Column(db.String(120), unique=True, nullable=False)
+    username = db.Column(db.String(80), unique=True, nullable=False, index=True)
+    email = db.Column(db.String(120), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(120), nullable=True)  # Made nullable for OAuth users
     google_id = db.Column(db.String(50), unique=True, nullable=True)  # Google OAuth ID
     avatar = db.Column(db.String(20), default='👤')
     points = db.Column(db.Integer, default=0)
     level = db.Column(db.Integer, default=1)
     badges = db.Column(db.Text, default='[]')  # JSON string
-    joined_at = db.Column(db.DateTime, default=datetime.utcnow)
+    joined_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
     # Email verification fields
-    email_verified = db.Column(db.Boolean, default=False)
+    email_verified = db.Column(db.Boolean, default=False, index=True)
     email_verification_token = db.Column(db.String(255), nullable=True)
     email_verified_at = db.Column(db.DateTime, nullable=True)
-    
+
     # Password reset fields
     reset_token = db.Column(db.String(255), nullable=True)
     reset_token_expires = db.Column(db.DateTime, nullable=True)
+    
+    # Table indexes for performance
+    __table_args__ = (
+        db.Index('idx_user_email_verified', 'email_verified'),
+    )
     
     def get_badges(self):
         return json.loads(self.badges)
@@ -56,19 +63,27 @@ class User(UserMixin, db.Model):
         return [follow.category for follow in self.followed_categories]
 
 class Tool(db.Model):
+    __tablename__ = 'tool'
+    
     id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(100), nullable=False)
+    name = db.Column(db.String(100), nullable=False, index=True)
     description = db.Column(db.Text, nullable=False)
-    short_description = db.Column(db.String(200), nullable=False)
+    short_description = db.Column(db.String(200), nullable=False, index=True)
     logo = db.Column(db.String(10), nullable=False)
-    category = db.Column(db.String(50), nullable=False)  # Keep for backward compatibility
-    rating = db.Column(db.Float, default=0.0)
-    review_count = db.Column(db.Integer, default=0)
-    pricing = db.Column(db.String(20), nullable=False)
+    category = db.Column(db.String(50), nullable=False, index=True)
+    rating = db.Column(db.Float, default=0.0, index=True)
+    review_count = db.Column(db.Integer, default=0, index=True)
+    pricing = db.Column(db.String(20), nullable=False, index=True)
     website = db.Column(db.String(200), nullable=False)
     features = db.Column(db.Text, default='[]')  # JSON string
     integrations = db.Column(db.Text, default='[]')  # JSON string
     tags = db.Column(db.Text, default='[]')  # JSON string
+    
+    # Composite indexes for common queries
+    __table_args__ = (
+        db.Index('idx_tool_rating_reviews', 'rating', 'review_count', postgresql_using='btree'),
+        db.Index('idx_tool_category_pricing', 'category', 'pricing'),
+    )
     
     def get_all_categories(self):
         """Get all categories this tool belongs to"""

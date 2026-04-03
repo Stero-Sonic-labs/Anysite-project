@@ -1,5 +1,34 @@
 {
+  "scripts": {
+    "build:chatbot": "cd static/chatbot && npm run build",
+    "build:chatbot:prod": "cd static/chatbot && npm run build:prod"
+  },
   "dependencies": {
     "styled-components": "^6.1.19"
-  }
+  },
+  "name": "as",
+  "version": "1.0.0",
+  "description": "A feature-rich Flask web application for sharing, reviewing, and discovering AI tools, prompts, and posts.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "devDependencies": {
+    "autoprefixer": "^10.4.27",
+    "postcss": "^8.5.8",
+    "tailwindcss": "^4.2.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Rajshalem5/Anysite-project.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Rajshalem5/Anysite-project/issues"
+  },
+  "homepage": "https://github.com/Rajshalem5/Anysite-project#readme"
 }

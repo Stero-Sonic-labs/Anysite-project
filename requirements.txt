@@ -3,6 +3,8 @@ Flask-SQLAlchemy==3.0.5
 Flask-Login==0.6.3
 Flask-Compress==1.13
 Flask-Limiter==3.8.0
+Flask-WTF==1.2.1  # For CSRF protection
+WTForms==3.1.1
 Werkzeug==2.3.7
 SQLAlchemy==2.0.21
 Jinja2==3.1.2
@@ -23,3 +25,14 @@ gunicorn==21.2.0
 redis>=4.5
 gevent==22.10.2
 greenlet>=2.0.0
+
+# AI Agent (n8n client, RAG, retry logic)
+requests>=2.31.0
+tenacity>=8.2.0
+
+# Security & Monitoring
+sentry-sdk[flask]==1.39.0
+
+# Testing
+pytest>=7.4.0
+pytest-flask>=1.3.0
