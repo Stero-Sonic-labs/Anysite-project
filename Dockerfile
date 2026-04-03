@@ -24,7 +24,7 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 COPY . .
 
 # Expose port
-EXPOSE 80
+EXPOSE 5000
 
 # Create non-root user
 RUN useradd -m appuser && chown -R appuser:appuser /app
