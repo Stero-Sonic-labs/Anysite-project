@@ -513,6 +513,9 @@
       wrap.className = 'chat-recos';
       wrap.innerHTML = '<p class="field-hint">Recommended tools</p>' + tools.map(buildReco).join('');
       bubble.appendChild(wrap);
+      // The cards land below the streamed text, so bring them into view.
+      const log = document.getElementById('aiChatMessages');
+      if (log) log.scrollTop = log.scrollHeight;
     }
 
     document.getElementById('aiChatForm')?.addEventListener('submit', async (e) => {
