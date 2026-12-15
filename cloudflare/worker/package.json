@@ -1,0 +1,11 @@
+{
+  "name": "anysite-edge-proxy",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Optional Cloudflare Worker that caches only static assets in front of the Render origin.",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  }
+}

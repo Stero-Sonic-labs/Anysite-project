@@ -196,3 +196,9 @@ cloudflare/worker/node_modules/
 # local operator scripts
 measure_neon.py
 neon_latency.txt
+grant_admin.py
+check_credential.py
+show_dns_route.py
+wrangler_dev.log
+docker_build.log
+local_server.log

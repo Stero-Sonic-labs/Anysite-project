@@ -1,0 +1,10 @@
+# Optional edge proxy. Not part of the Render deployment.
+# Deploy with:  npx wrangler login && npm run deploy
+# Nothing in production points at this Worker unless you decide to.
+name = "anysite-edge-proxy"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+workers_dev = true
+
+[vars]
+ORIGIN = "https://anysite-project.onrender.com"
