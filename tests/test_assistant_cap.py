@@ -1,8 +1,8 @@
 """
 tests/test_assistant_cap.py
 ===========================
-A visitor may ask twice a day; the third answer is a sign-in offer rather than another
-answer. The count lives in the database, because flask-limiter's in-memory store allowed
+A visitor may ask seven times a day; the eighth answer is a sign-in offer rather than
+another answer. The count lives in the database, because flask-limiter's in-memory store allowed
 four answers and then refused the fifth for the same client.
 """
 import uuid
@@ -52,19 +52,17 @@ def fake_answer(monkeypatch):
 
 def test_guest_gets_two_answers_then_a_sign_in_offer(flask_app, clean_usage, fake_answer):
     with flask_app.test_client() as client:
-        first = client.post("/api/chat", json={"message": "edit my video"})
-        second = client.post("/api/chat", json={"message": "edit my video"})
-        third = client.post("/api/chat", json={"message": "edit my video"})
+        answers = [client.post("/api/chat", json={"message": "edit my video"}) for _ in range(7)]
+        blocked = client.post("/api/chat", json={"message": "edit my video"})
 
-    assert first.status_code == 200
-    assert second.status_code == 200
-    assert first.get_json()["tool_cards"], "the panel needs cards to render"
+    assert [r.status_code for r in answers] == [200] * 7
+    assert answers[0].get_json()["tool_cards"], "the panel needs cards to render"
 
-    assert third.status_code == 429
-    body = third.get_json()
+    assert blocked.status_code == 429
+    body = blocked.get_json()
     assert body["error"] == "login_required"
     assert body["login_url"].startswith("/login")
-    assert body["cap"] == 2
+    assert body["cap"] == 7
     assert "free questions" in body["message"]
 
 
@@ -74,14 +72,14 @@ def test_counter_is_per_day_and_per_client(flask_app, clean_usage, fake_answer):
     from models import db
 
     with flask_app.test_client() as client:
-        client.post("/api/chat", json={"message": "a"})
-        client.post("/api/chat", json={"message": "b"})
-        assert client.post("/api/chat", json={"message": "c"}).status_code == 429
+        for i in range(7):
+            assert client.post("/api/chat", json={"message": str(i)}).status_code == 200
+        assert client.post("/api/chat", json={"message": "over"}).status_code == 429
 
     with flask_app.app_context():
         rows = db.session.execute(text("select day, subject, count from assistant_usage")).all()
     assert len(rows) == 1, "one row per day and client"
-    assert rows[0][2] == 3, "the refused attempt is counted too"
+    assert rows[0][2] == 8, "the refused attempt is counted too"
 
 
 def test_accounts_keep_ten_a_day(flask_app):
@@ -100,7 +98,7 @@ def test_accounts_keep_ten_a_day(flask_app):
         user_id = user.id
 
     with flask_app.test_request_context("/"):
-        assert _assistant_daily_cap() == 2
+        assert _assistant_daily_cap() == 7
         login_user(db.session.get(User, user_id))
         assert _assistant_daily_cap() == 10
 

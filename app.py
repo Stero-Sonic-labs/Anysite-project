@@ -298,18 +298,8 @@ def handle_rate_limit_exceeded(e):
             }), 429
         # Check for chatbot API limit
         elif path == '/api/chat':
-            if getattr(current_user, 'is_authenticated', False):
-                return jsonify({
-                    'success': False,
-                    'message': 'That is all 10 questions for today. The counter resets tomorrow.',
-                    'error': 'rate_limited',
-                }), 429
-            return jsonify({
-                'success': False,
-                'message': 'You have used both free questions. Sign in for 10 a day and saved history.',
-                'error': 'login_required',
-                'login_url': url_for('login', next='/agent'),
-            }), 429
+            # Same body as the database counter's refusal: one wording for one situation.
+            return _assistant_limit_response(None, _assistant_daily_cap())
         else:
             return jsonify({
                 'success': False,
@@ -2651,31 +2641,32 @@ def _assistant_limit() -> str:
     if _assistant_is_power_user():
         return '60 per minute; 1000 per day'
     if not getattr(current_user, 'is_authenticated', False):
-        return '2 per minute; 2 per day'
+        return f'{ASSISTANT_GUEST_DAILY} per minute'
     return '10 per minute; 10 per day'
 
 
-ASSISTANT_GUEST_DAILY = int(os.environ.get('ASSISTANT_GUEST_DAILY', '2'))
+ASSISTANT_GUEST_DAILY = int(os.environ.get('ASSISTANT_GUEST_DAILY', '7'))
 ASSISTANT_USER_DAILY = int(os.environ.get('ASSISTANT_USER_DAILY', '10'))
 ASSISTANT_POWER_DAILY = int(os.environ.get('ASSISTANT_POWER_DAILY', '1000'))
 
 
 def _assistant_limit_response(used: int, cap: int):
     """The answer both chat endpoints give when the daily allowance is gone."""
+    body = {'success': False, 'error': 'rate_limited', 'cap': cap,
+            'message': f'That is all {cap} questions for today. The counter resets tomorrow.'}
     if getattr(current_user, 'is_authenticated', False):
-        return jsonify({
-            'success': False,
-            'error': 'rate_limited',
-            'message': f'That is all {cap} questions for today. The counter resets tomorrow.',
-            'used': used, 'cap': cap,
-        }), 429
-    return jsonify({
-        'success': False,
+        if used is not None:
+            body['used'] = used
+        return jsonify(body), 429
+    body.update({
         'error': 'login_required',
-        'message': f'You have used your {cap} free questions. Sign in for {ASSISTANT_USER_DAILY} a day and saved history.',
+        'message': f'You have used your {cap} free questions. Sign in for '
+                   f'{ASSISTANT_USER_DAILY} a day and saved history.',
         'login_url': url_for('login', next='/agent'),
-        'used': used, 'cap': cap,
-    }), 429
+    })
+    if used is not None:
+        body['used'] = used
+    return jsonify(body), 429
 
 
 def _assistant_subject_key() -> str:

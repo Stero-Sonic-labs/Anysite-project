@@ -45,7 +45,7 @@ def users(flask_app):
 def test_anonymous_gets_two_then_is_asked_to_sign_in(flask_app):
     """A visitor sees the assistant work twice; the cap is what converts them."""
     with flask_app.test_request_context("/"):
-        assert _assistant_limit() == "2 per minute; 2 per day"
+        assert _assistant_limit() == "7 per minute"
         assert _assistant_key().startswith("ip:")
 
 
