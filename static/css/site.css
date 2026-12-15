@@ -2452,3 +2452,28 @@ html, body { overflow-x: clip; }
   content-visibility: auto;
   contain-intrinsic-size: auto 120px;
 }
+
+/* ---- tool cards inside the assistant panel --------------------------------
+   The /agent page shows these at full width; the floating panel is narrow, so the same
+   markup is tightened rather than restyled. */
+.chat-recos {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.chat-recos .reco {
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+.chat-recos .reco__name {
+  font-size: 0.9em;
+}
+.chat-recos .reco__desc {
+  font-size: 0.8em;
+  line-height: 1.35;
+  margin-top: 2px;
+}
+.chat-recos .reco__logo {
+  width: 22px;
+  height: 22px;
+}

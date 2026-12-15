@@ -37,3 +37,17 @@ def client(app):
     """Return a Flask test client."""
     with app.test_client() as c:
         yield c
+
+@pytest.fixture(autouse=True)
+def reset_rate_limiter():
+    """Clear the assistant counter before each test.
+
+    The limit is keyed on the client address, which is the same for every test, so one
+    test's questions would otherwise spend another test's allowance and cause 429s.
+    """
+    try:
+        from app import limiter
+        limiter.reset()
+    except Exception:
+        pass
+    yield

@@ -292,10 +292,17 @@ def handle_rate_limit_exceeded(e):
             }), 429
         # Check for chatbot API limit
         elif path == '/api/chat':
+            if getattr(current_user, 'is_authenticated', False):
+                return jsonify({
+                    'success': False,
+                    'message': 'That is all 10 questions for today. The counter resets tomorrow.',
+                    'error': 'rate_limited',
+                }), 429
             return jsonify({
                 'success': False,
-                'message': 'Chat limit reached. Please try again in a minute.',
-                'error': 'rate_limited'
+                'message': 'You have used both free questions. Sign in for 10 a day and saved history.',
+                'error': 'login_required',
+                'login_url': url_for('login', next='/agent'),
             }), 429
         else:
             return jsonify({
@@ -2630,8 +2637,15 @@ def _assistant_is_power_user() -> bool:
 
 
 def _assistant_limit() -> str:
+    """Guests get two questions, then they are asked to sign in.
+
+    The widget is open to visitors so they can see the assistant work; the cap is what
+    turns a preview into a reason to create an account.
+    """
     if _assistant_is_power_user():
         return '60 per minute; 1000 per day'
+    if not getattr(current_user, 'is_authenticated', False):
+        return '2 per minute; 2 per day'
     return '10 per minute; 10 per day'
 
 

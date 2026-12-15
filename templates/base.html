@@ -481,6 +481,40 @@
       return div.innerHTML;
     }
 
+    // ── tool cards in the panel, same markup the /agent page uses ──────────────
+    function recoPriceChip(pricing) {
+      const map = { 'free': 'chip chip-free', 'freemium': 'chip chip-freemium', 'paid': 'chip chip-paid' };
+      return `<span class="${map[(pricing || '').toLowerCase()] || 'chip'}">${escapeHtml(pricing || 'Unknown')}</span>`;
+    }
+
+    function buildReco(tool) {
+      const domain = (() => {
+        try { return new URL(tool.website || '').hostname.replace(/^www\./, ''); } catch (e) { return null; }
+      })();
+      const logo = domain
+        ? `<img class="reco__logo" src="/api/logo?d=${encodeURIComponent(domain)}&s=64" alt="" width="26" height="26"
+             loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">`
+        : '';
+      const full = tool.description || tool.short_description || '';
+      const desc = full ? escapeHtml(full.slice(0, 120)) + (full.length > 120 ? '…' : '') : '';
+      const visit = tool.website
+        ? `<a class="btn btn-ghost btn-sm reco__visit" href="${escapeHtml(tool.website)}" target="_blank" rel="noopener noreferrer">Visit</a>`
+        : '';
+      return `<div class="reco">${logo}
+        <div class="reco__body">
+          <div class="reco__name">${escapeHtml(tool.name || 'Unnamed tool')} ${recoPriceChip(tool.pricing)}</div>
+          ${desc ? `<p class="reco__desc">${desc}</p>` : ''}
+        </div>${visit}</div>`;
+    }
+
+    function appendRecos(bubble, tools) {
+      if (!tools || !tools.length) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'chat-recos';
+      wrap.innerHTML = '<p class="field-hint">Recommended tools</p>' + tools.map(buildReco).join('');
+      bubble.appendChild(wrap);
+    }
+
     document.getElementById('aiChatForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
 
@@ -502,8 +536,25 @@
         });
         const data = await response.json();
         removeAITypingIndicator();
+
+        if (!response.ok) {
+          const bubble = addAIMessage('', false);
+          bubble.textContent = data.message || 'The assistant is resting. Try again later.';
+          if (data.error === 'login_required' && data.login_url) {
+            const link = document.createElement('a');
+            link.href = data.login_url;
+            link.className = 'btn btn-sm';
+            link.style.marginTop = '8px';
+            link.style.display = 'inline-block';
+            link.textContent = 'Sign in for 10 a day';
+            bubble.appendChild(link);
+          }
+          return;
+        }
+
         const bubble = addAIMessage('', false);
         await streamAIText(bubble, data.message || "I couldn't read that one. Try a shorter question.");
+        appendRecos(bubble, data.tool_cards);
         if (data.sessionId) {
           aiSessionId = data.sessionId;
           localStorage.setItem('ai_assistant_session_id', aiSessionId);
