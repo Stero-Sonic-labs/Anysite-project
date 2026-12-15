@@ -132,22 +132,23 @@ _GREETINGS = frozenset(
 )
 
 _GREETING_REPLY = (
-    "Hi! I'm the AnySite Hub assistant. Tell me what you're trying to get done — "
-    "for example *\"turn my handwritten notes into slides\"*, *\"make a video from a blog post\"* "
-    "or *\"write a cover letter\"* — and I'll name the tools and the steps."
+    "Hi! Tell me what you want to get done — "
+    "\"turn my handwritten notes into slides\", \"make a video from a blog post\", "
+    "\"write a cover letter\" — and I'll name the tools and the steps."
 )
 
 _SYSTEM_PROMPT = """You match AI tools to a task and explain how to use them.
 
 Pick only tools from CANDIDATE TOOLS, by exact name. Never invent one.
 
+Style — this is shown in a narrow chat bubble:
+- summary: ONE sentence, max 20 words, no filler, no restating the question.
+- steps: max 5. Each step is ONE action, max 14 words, starting with the tool name.
+- No markdown, no asterisks, no headings, no closing offer to help.
 - Fewest tools that get the job done.
-- 3+ tools: numbered steps, one action per step, each step naming exactly one tool.
-- One tool: still give short numbered steps.
-- Be concrete and brief: what goes in, what comes out.
 
 JSON only:
-{"summary": "<1-2 sentences>", "steps": ["1. <action>", "2. ..."], "tools": ["<name>", ...]}"""
+{"summary": "<one short sentence>", "steps": ["1. <Tool>: <action>", "2. ..."], "tools": ["<name>", ...]}"""
 
 
 def _candidate_block(candidates: list[dict[str, Any]]) -> str:
@@ -242,10 +243,33 @@ def _ask_llm(message: str, candidates: list[dict[str, Any]]) -> dict[str, Any] |
     return parsed
 
 
+def _strip_markdown(text: str) -> str:
+    text = (text or "").replace("**", "").replace("`", "").replace("*", "").strip()
+    return re.sub(r"^[-\u2022>\s]+", "", text)
+
+
+def _clip(text: str, max_words: int) -> str:
+    """First sentence, capped at max_words. For prose (the summary), never for steps."""
+    text = _strip_markdown(text)
+    if not text:
+        return ""
+    sentence = re.split(r"(?<=[.!?])\s+", text)[0]
+    return " ".join(sentence.split()[:max_words]).rstrip(",;:")
+
+
+def _clip_step(text: str, max_words: int) -> str:
+    """One step: drop its numbering, keep it to max_words, never split on the '1.' dot."""
+    text = _strip_markdown(text)
+    text = re.sub(r"^\d+[.)]\s*", "", text)
+    text = re.sub(r"^[A-Za-z][A-Za-z .]{0,3}[.)]\s+", "", text)  # stray "a) " markers
+    return " ".join(text.split()[:max_words]).rstrip(",;:")
+
+
 def _format_answer(summary: str, steps: list[str]) -> str:
-    parts = [summary.strip()] if summary and summary.strip() else []
+    lead = _clip(summary, 24)
+    parts = [lead] if lead else []
     if steps:
-        parts.append("\n".join(s.strip() for s in steps))
+        parts.append("\n".join(steps))
     return "\n\n".join(parts).strip()
 
 
@@ -327,7 +351,11 @@ def answer_question(message: str, session_id: str | None = None) -> dict[str, An
     if not parsed:
         return _fallback_result(message)
 
-    steps = [str(s) for s in (parsed.get("steps") or [])]
+    steps = []
+    for raw_step in (parsed.get("steps") or [])[:5]:
+        step = _clip_step(str(raw_step), 18)
+        if step:
+            steps.append(f"{len(steps) + 1}. {step}")
     cards = _cards_for([str(n) for n in (parsed.get("tools") or [])], candidates)
     if not cards:  # model named nothing recognisable: show what retrieval found
         cards = _cards_for([c["name"] for c in candidates[:5]], candidates)
