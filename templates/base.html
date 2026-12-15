@@ -631,7 +631,7 @@
         </div>
         <div class="flex-1">
           <div class="bg-gray-100 dark:bg-gray-700 rounded-lg p-3">
-            <p class="text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap" id="msg_${Date.now()}"></p>
+            <p class="text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap" style="white-space: pre-wrap;" id="msg_${Date.now()}"></p>
           </div>
         </div>
       `;
@@ -669,17 +669,19 @@
       document.getElementById('aiTypingIndicator')?.remove();
     }
 
-    function streamAIText(element, text, speed = 30) {
+    function streamAIText(element, text, speed = 12) {
       let index = 0;
+      // Several characters per tick: a full answer types in ~1.5s whatever its length.
+      const step = Math.max(1, Math.ceil(text.length / 120));
       element.textContent = '';
       const chatMessages = document.getElementById('aiChatMessages');
 
       return new Promise((resolve) => {
         const interval = setInterval(() => {
           if (index < text.length) {
-            element.textContent += text[index];
+            element.textContent += text.slice(index, index + step);
             chatMessages.scrollTop = chatMessages.scrollHeight;
-            index++;
+            index += step;
           } else {
             clearInterval(interval);
             resolve();
