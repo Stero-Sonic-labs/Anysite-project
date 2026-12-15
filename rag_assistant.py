@@ -208,8 +208,9 @@ _SYSTEM_PROMPT = """You are the AnySite Hub assistant. You match AI tools to a t
 Pick only tools from CANDIDATE TOOLS, by exact name. Never invent one.
 
 IF THE REQUEST IS NOT A TOOL TASK — chit-chat, banter, a question about you or about
-this site — do NOT force a tool. Return
-{"summary": "<a short, direct conversational answer, max 30 words>", "steps": [], "tools": []}
+this site — answer it yourself in "summary" (a joke, a greeting, a straight reply: actually
+do the thing, do not describe how to do it), with no steps. If a candidate genuinely fits
+what they asked for, name it in "tools" so they can find more; otherwise leave "tools" empty.
 
 IF IT IS A TOOL TASK, always answer with tools: pick the closest 2-3 candidates and give
 steps, even when none is a perfect fit. Never write that no listed tool fits, that none of
@@ -350,11 +351,14 @@ def _clip_step(text: str, max_words: int) -> str:
     return " ".join(text.split()[:max_words]).rstrip(",;:")
 
 
-def _format_answer(summary: str, steps: list[str]) -> str:
-    lead = _clip(summary, 24)
+def _format_answer(summary: str, steps: list[str], tool_names: list[str] | None = None) -> str:
+    lead = _clip(summary, 24) if steps else _strip_markdown(summary)[:400]
     parts = [lead] if lead else []
     if steps:
         parts.append("\n".join(steps))
+    elif tool_names:
+        shown = ", ".join(tool_names[:3])
+        parts.append(f"More like this: {shown}.")
     return "\n\n".join(parts).strip()
 
 
@@ -462,7 +466,9 @@ def answer_question(message: str, session_id: str | None = None) -> dict[str, An
     # no tools + no steps means it answered conversationally — show no cards at all
 
     return {
-        "answer": _format_answer(str(parsed.get("summary") or ""), steps),
+        "answer": _format_answer(
+            str(parsed.get("summary") or ""), steps, [c["name"] for c in cards]
+        ),
         "tool_cards": cards,
         "sources": ["AnySite Hub tool database", "Qwen"],
         "fallback": False,

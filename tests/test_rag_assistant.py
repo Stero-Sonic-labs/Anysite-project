@@ -292,3 +292,36 @@ class TestTypoRepair:
         with flask_app.app_context():
             fixed = rag_assistant._fix_typos("Handwriten, notes!")
             assert fixed.startswith("Handwritten") and "," in fixed and fixed.endswith("!")
+
+class TestBanter:
+    """'tell me a joke' should tell one, then point at catalogue tools if any fit."""
+
+    def test_banter_answers_and_points_at_tools(self, flask_app, tools):
+        plan = {
+            "summary": "Why did the scarecrow win? He was outstanding in his field.",
+            "steps": [],
+            "tools": ["Notebridge OCR"],
+        }
+        with patch.dict(os.environ, {"LLM_API_KEY": "k", "LLM_BASE_URL": "https://x/v1"}, clear=False), \
+             patch.object(rag_assistant, "retrieve", return_value=CANDIDATES), \
+             patch.object(rag_assistant, "_ask_llm", return_value=plan):
+            with flask_app.app_context():
+                result = rag_assistant.answer_question("tell me a joke")
+
+        assert "scarecrow" in result["answer"]
+        assert "More like this: Notebridge OCR." in result["answer"]
+        assert [c["name"] for c in result["tool_cards"]] == ["Notebridge OCR"]
+        assert result["steps"] == []
+
+    def test_banter_without_matching_tool_has_no_pointer(self, flask_app, tools):
+        plan = {"summary": "Deadlines: the only thing that makes a week feel like a day.",
+                "steps": [], "tools": []}
+        with patch.dict(os.environ, {"LLM_API_KEY": "k", "LLM_BASE_URL": "https://x/v1"}, clear=False), \
+             patch.object(rag_assistant, "retrieve", return_value=CANDIDATES), \
+             patch.object(rag_assistant, "_ask_llm", return_value=plan):
+            with flask_app.app_context():
+                result = rag_assistant.answer_question("say something funny about deadlines")
+
+        assert "Deadlines" in result["answer"]
+        assert "More like this" not in result["answer"]
+        assert result["tool_cards"] == []
