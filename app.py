@@ -2504,8 +2504,39 @@ def api_tools_search():
         'rating': tool.rating
     } for tool in tools])
 
+# -----------------------------------------------------------------------------
+# Assistant rate limits: the operator gets headroom, everyone else gets 10/day.
+# ASSISTANT_POWER_USERS="raj,raj@example.com" — usernames or emails, comma separated.
+# -----------------------------------------------------------------------------
+def _assistant_power_users() -> set:
+    raw = os.environ.get('ASSISTANT_POWER_USERS', '')
+    return {u.strip().lower() for u in raw.replace(';', ',').split(',') if u.strip()}
+
+
+def _assistant_is_power_user() -> bool:
+    if not getattr(current_user, 'is_authenticated', False):
+        return False
+    allowed = _assistant_power_users()
+    if not allowed:
+        return False
+    return (current_user.username or '').lower() in allowed or \
+        (current_user.email or '').lower() in allowed
+
+
+def _assistant_limit() -> str:
+    if _assistant_is_power_user():
+        return '60 per minute; 1000 per day'
+    return '10 per minute; 10 per day'
+
+
+def _assistant_key() -> str:
+    if getattr(current_user, 'is_authenticated', False):
+        return f'user:{current_user.id}'
+    return f'ip:{get_remote_address()}'
+
+
 @app.route('/api/chat', methods=['POST'])
-@limiter.limit("10 per minute; 10 per day")  # each call spends the operator's LLM credit
+@limiter.limit(_assistant_limit, key_func=_assistant_key)  # each call spends the operator's LLM credit
 def chat_api():
     """Chatbot widget endpoint.
 
@@ -3649,7 +3680,7 @@ def ingest_tool_endpoint():
 # /api/agent/chat — RAG AI Agent endpoint (n8n-backed)
 # ============================================================
 @app.route('/api/agent/chat', methods=['POST'])
-@limiter.limit("10 per minute; 10 per day")
+@limiter.limit(_assistant_limit, key_func=_assistant_key)
 def agent_chat():
     """AI assistant: match the user's goal to catalogue tools and plan the steps.
 
