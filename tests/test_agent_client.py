@@ -139,7 +139,7 @@ class TestCallN8n:
             result = call_n8n("coding tools", "sess-1")
         mock_post.assert_called_once()
         assert result["answer"] == "Here are coding tools."
-        assert result["fallback"] is False if "fallback" not in result else True
+        assert "fallback" not in result  # parser only returns answer/tool_cards/sources; route adds the flag
         # parse result type check
         assert isinstance(result["tool_cards"], list)
 
@@ -176,11 +176,12 @@ class TestCallN8n:
             with pytest.raises(N8NUnavailableError):
                 call_n8n("any query", "sess-5")
 
-    def test_http_500_raises_http_error(self):
+    def test_http_500_raises_N8NUnavailableError(self):
+        """A broken/deleted workflow (4xx/5xx) counts as unavailable so routes fall back."""
         mock_resp = self._mock_response(status=500)
         mock_resp.raise_for_status.side_effect = requests.HTTPError("500 Server Error")
         with patch("requests.post", return_value=mock_resp):
-            with pytest.raises(requests.HTTPError):
+            with pytest.raises(N8NUnavailableError):
                 call_n8n("query", "sess-6")
 
     def test_session_id_sent_in_payload(self):
@@ -188,7 +189,7 @@ class TestCallN8n:
         with patch("requests.post", return_value=mock_resp) as mock_post:
             call_n8n("hello", "my-session-99")
         _, kwargs = mock_post.call_args
-        sent_json = kwargs.get("json") or mock_post.call_args[0][1] if len(mock_post.call_args[0]) > 1 else {}
+        sent_json = kwargs.get("json", {})
         assert "my-session-99" in str(sent_json)
 
     def test_chat_history_included_in_prompt(self):

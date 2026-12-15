@@ -305,7 +305,7 @@ if _TENACITY_AVAILABLE:
         retry=retry_if_exception_type((requests.Timeout, requests.ConnectionError)),
         stop=stop_after_attempt(N8N_MAX_RETRIES),
         wait=wait_exponential(multiplier=1, min=1, max=8),
-        reraise=False,
+        reraise=True,  # else tenacity raises RetryError, which call_n8n can't map to N8NUnavailableError → 500s instead of fallback
     )
     def _call_n8n_with_retry(
         message: str, session_id: str, chat_history: list | None
@@ -345,9 +345,9 @@ def call_n8n(
     Public interface: call n8n with full retry logic.
 
     Raises:
-        N8NUnavailableError — if all retries are exhausted (Timeout/ConnectionError).
+        N8NUnavailableError — if all retries are exhausted (Timeout/ConnectionError),
+                              or the webhook answers 4xx/5xx (dead/expired workflow).
         N8NResponseParseError — if the response cannot be parsed.
-        requests.HTTPError — for non-retryable HTTP errors (4xx/5xx).
     """
     try:
         return _call_n8n_with_retry(message, session_id, chat_history)
@@ -358,6 +358,11 @@ def call_n8n(
         raise N8NUnavailableError(
             f"n8n webhook unreachable after {N8N_MAX_RETRIES} attempts: {exc}"
         ) from exc
+    except requests.HTTPError as exc:
+        # A 404/410 means the workflow was deleted; 5xx means it's broken. Either way the
+        # agent is unavailable, so callers should use the local keyword fallback, not 503.
+        logger.error("n8n webhook returned an HTTP error: %s", exc)
+        raise N8NUnavailableError(f"n8n webhook error: {exc}") from exc
 
 
 # ---------------------------------------------------------------------------

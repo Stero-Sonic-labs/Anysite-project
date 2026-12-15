@@ -5,6 +5,7 @@ REST API endpoints for tools, prompts, and community.
 """
 
 from flask import Blueprint, jsonify, request, current_app
+from datetime import datetime, timezone
 from flask_login import login_required, current_user
 from models import db, Tool, Prompt, Post, Category, User
 from sqlalchemy import or_
@@ -166,56 +167,11 @@ def get_recommendations():
 
 @api_bp.route('/health', methods=['GET'])
 def health_check():
-    """Health check endpoint for monitoring"""
+    """Liveness probe for the platform health check — values must be JSON-serialisable."""
     return jsonify({
         'status': 'healthy',
-        'timestamp': db.func.current_timestamp().label('timestamp').compile()
+        'timestamp': datetime.now(timezone.utc).isoformat(),
     })
 
-
-# =============================================================================
-# Agent Chat API (existing - keep for backward compatibility)
-# =============================================================================
-
-@api_bp.route('/agent/chat', methods=['POST'])
-@json_required
-def agent_chat():
-    """AI agent chat endpoint (legacy - to be migrated)"""
-    # This should be migrated from app.py
-    from app import call_n8n, keyword_fallback, N8NUnavailableError
-    
-    data = request.get_json()
-    message = data.get('message', '')
-    session_id = data.get('session_id', 'anonymous')
-    chat_history = data.get('chat_history', [])
-    
-    if not message:
-        return jsonify({'success': False, 'error': 'Message is required'}), 400
-    
-    try:
-        # Try n8n agent first
-        result = call_n8n(message, session_id, chat_history)
-        return jsonify({
-            'success': True,
-            'answer': result['answer'],
-            'tool_cards': result['tool_cards'],
-            'sources': result['sources']
-        })
-    
-    except N8NUnavailableError:
-        # Fallback to keyword search
-        result = keyword_fallback(message)
-        return jsonify({
-            'success': True,
-            'answer': result['answer'],
-            'tool_cards': result['tool_cards'],
-            'sources': result['sources'],
-            'fallback': True
-        })
-    
-    except Exception as e:
-        current_app.logger.error(f"Agent chat error: {e}")
-        return jsonify({
-            'success': False,
-            'error': 'Failed to process request'
-        }), 500
+# NOTE: /api/agent/chat lives in app.py (agent_chat). A duplicate route used to
+# shadow it here and 500'd every call (imported call_n8n from the wrong module).

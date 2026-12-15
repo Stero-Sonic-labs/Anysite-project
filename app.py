@@ -310,6 +310,12 @@ with app.app_context():
         # Note: Column validation is informational - actual migrations should be used for schema changes
         inspector = inspect(db.engine)
         print("✅ Database connection validated")
+        # gunicorn/WSGI imports the app without running __main__, so a fresh container has no
+        # tables. Create the schema and seed on first boot (both are no-ops once data exists).
+        db.create_all()
+        if not Tool.query.first():
+            from sample_data import create_sample_data
+            create_sample_data()
     except Exception as e:
         print(f"⚠️  Database inspection note: {e}")
         # Non-fatal - app can continue, schema managed via migrations
