@@ -167,10 +167,20 @@ def get_recommendations():
 
 @api_bp.route('/health', methods=['GET'])
 def health_check():
-    """Liveness probe for the platform health check — values must be JSON-serialisable."""
+    """Liveness probe for the platform health check — values must be JSON-serialisable.
+
+    Also reports which database backend is live: on a free instance the SQLite baked
+    into the image is wiped on every deploy, so `persistent: false` means accounts and
+    posts will not survive a restart. No host, user or credentials are exposed.
+    """
+    from flask import current_app
+
+    backend = (current_app.config.get('SQLALCHEMY_DATABASE_URI') or '').split(':', 1)[0] or 'unknown'
     return jsonify({
         'status': 'healthy',
         'timestamp': datetime.now(timezone.utc).isoformat(),
+        'database': backend,
+        'persistent': backend.startswith('postgres'),
     })
 
 # NOTE: /api/agent/chat lives in app.py (agent_chat). A duplicate route used to
