@@ -23,22 +23,22 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 # Copy app
 COPY . .
 
+# Bake the tool catalogue into the image: free tiers give no persistent disk, so a fresh
+# container would otherwise start with the 16 sample tools instead of the 4k CSV catalogue.
+RUN mkdir -p /app/instance && \
+    python import_catalogue.py --db sqlite:////app/instance/ai_tools_hub.db --quiet
+
 # Expose port (default; override with $PORT)
 EXPOSE 8080
 
 # Create non-root user
 RUN useradd -m appuser && chown -R appuser:appuser /app
-# /data must be writable by appuser or SQLite can't open its DB file
-RUN mkdir -p /data && chown appuser:appuser /data
 USER appuser
 
-# Default envs (can be overridden)
+# Default envs (can be overridden). Point DATABASE_URL at Postgres for persistence.
 # SECRET_KEY is intentionally NOT defaulted: app.py fails fast unless you set a real one
 ENV FLASK_ENV=production \
-    DATABASE_URL=sqlite:////data/ai_tools_hub.db
-
-# Persist application data (SQLite DB lives here)
-VOLUME ["/data"]
+    DATABASE_URL=sqlite:////app/instance/ai_tools_hub.db
 
 # Run with gunicorn ($PORT is what free platforms like Render inject; defaults to 8080 locally)
 # Single worker on purpose: every worker import creates the schema/seed, so concurrent workers
