@@ -179,3 +179,5 @@ static/build/
 # Uploads
 uploads/
 media/
+.neon
+.env.local

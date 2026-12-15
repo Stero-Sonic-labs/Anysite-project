@@ -66,7 +66,9 @@ def _normalise(row):
         "description": description[:5000],
         "category": (category or "Other")[:50],
         "pricing": _PRICING.get(pricing, pricing.title() if pricing else "Unknown")[:20],
-        "logo": _pick(row, "logo") or "🔧",
+        # Tool.logo is String(10): the CSV's logo column holds image URLs, which Postgres
+        # rejects outright (SQLite silently allowed them). Fall back to the emoji.
+        "logo": (_pick(row, "logo") if len(_pick(row, "logo")) <= 10 else "") or "🔧",
         "tags": [t.strip() for t in re.split(r"[,;]", tags) if t.strip()][:20],
     }
 
@@ -75,6 +77,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--db", help="SQLALCHEMY_DATABASE_URI to import into")
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument(
+        "--bulk",
+        action="store_true",
+        help="insert in batches instead of one commit per row (for a remote database)",
+    )
     args = ap.parse_args()
 
     if args.db:
@@ -89,9 +96,48 @@ def main():
     from models import db, Tool  # noqa: E402
     from ingestion import ingest_tool  # noqa: E402
 
+    def bulk_insert(rows: list[dict]) -> int:
+        """Insert a batch in one round trip; falls back to row-by-row if it fails.
+
+        A remote Postgres at ~100ms per round trip turns 4,179 single commits into
+        ten minutes of latency, and long gaps invite auth timeouts. One commit per
+        250 rows is the same data in seconds.
+        """
+        if not rows:
+            return 0
+        records = [
+            {
+                "name": r["name"],
+                "short_description": r["short_description"],
+                "description": r["description"],
+                "category": r["category"],
+                "pricing": r["pricing"],
+                "website": r["website"],
+                "logo": r["logo"],
+                "tags": ",".join(r["tags"]),
+                "features": "[]",
+                "rating": 0.0,
+                "review_count": 0,
+            }
+            for r in rows
+        ]
+        try:
+            db.session.bulk_insert_mappings(Tool, records)
+            db.session.commit()
+            return len(records)
+        except Exception as exc:  # one bad row must not sink the batch
+            db.session.rollback()
+            print(f"  batch failed ({type(exc).__name__}: {exc}); retrying row by row")
+            added = 0
+            for r in rows:
+                _, ok = ingest_tool(r)
+                added += 1 if ok else 0
+            return added
+
     started = time.time()
     added = skipped = failed = 0
     reasons = {}
+    pending: list[dict] = []
 
     with app.app_context():
         seen = {t.name.lower() for t in Tool.query.with_entities(Tool.name).all()}
@@ -111,6 +157,13 @@ def main():
                     if key in seen:  # CSV sources overlap heavily
                         skipped += 1
                         continue
+                    if args.bulk:
+                        pending.append(data)
+                        seen.add(key)
+                        if len(pending) >= 250:
+                            added += bulk_insert(pending)
+                            pending = []
+                        continue
                     result, ok = ingest_tool(data)
                     if ok:
                         seen.add(key)
@@ -121,6 +174,9 @@ def main():
             if not args.quiet:
                 print(f"{path}: running total added={added} skipped={skipped} failed={failed}")
 
+        if pending:
+            added += bulk_insert(pending)
+            pending = []
         total = Tool.query.count()
         print(f"\nadded {added} (db had {before}) | skipped {skipped} | failed {failed} | db now {total}")
         for r, n in sorted(reasons.items(), key=lambda x: -x[1]):
