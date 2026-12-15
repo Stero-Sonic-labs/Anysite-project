@@ -177,3 +177,27 @@ class TestAgentChatRoute:
         mock_call.assert_called_once_with(
             "Tell me more about Jasper.", "s3", history
         )
+
+# -----------------------------------------------------------------------------
+# The floating chat widget uses /api/chat, not /api/agent/chat
+# -----------------------------------------------------------------------------
+
+class TestChatWidgetRoute:
+
+    def test_widget_falls_back_when_n8n_dead(self, client):
+        """Dead webhook must still answer from the local DB, not show an error."""
+        fallback_result = {"answer": "Local results.", "tool_cards": [], "sources": []}
+        with patch.object(_agent_module, "call_n8n", side_effect=N8NUnavailableError("down")), \
+             patch.object(_agent_module, "keyword_fallback", return_value=fallback_result):
+            resp = client.post("/api/chat", json={"message": "video tools", "sessionId": "w1"})
+
+        assert resp.status_code == 200
+        data = resp.get_json()
+        assert data["success"] is True
+        assert data["fallback"] is True
+        assert data["message"] == "Local results."
+        assert data["sessionId"] == "w1"
+
+    def test_widget_rejects_empty_message(self, client):
+        resp = client.post("/api/chat", json={"message": "   "})
+        assert resp.status_code == 400

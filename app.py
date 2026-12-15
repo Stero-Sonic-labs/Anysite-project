@@ -2488,135 +2488,43 @@ def api_tools_search():
 @app.route('/api/chat', methods=['POST'])
 @limiter.limit("10 per minute")
 def chat_api():
+    """Chatbot widget endpoint.
+
+    Delegates to agent_client so the widget and /api/agent/chat share one n8n
+    path and the same local fallback. The old inline n8n call here had no
+    fallback, so a dead webhook showed "having trouble accessing knowledge"
+    on every message.
     """
-    Chatbot API endpoint - integrates with n8n RAG webhook
-    """
+    import uuid
+
+    import agent_client
+    from agent_client import N8NResponseParseError, N8NUnavailableError
+
+    data = request.get_json(silent=True) or {}
+    user_message = (data.get('message') or '').strip()
+    session_id = (data.get('sessionId') or data.get('session_id') or '').strip()
+
+    if not user_message:
+        return jsonify({'success': False, 'error': 'Message is required'}), 400
+    if not session_id:
+        session_id = str(uuid.uuid4())
+
     try:
-        data = request.get_json()
-        user_message = data.get('message', '')
-        session_id = data.get('sessionId', '')
-        
-        # Validate input
-        if not user_message:
-            return jsonify({
-                'success': False,
-                'error': 'Message is required'
-            }), 400
-        
-        # Generate session ID if not provided
-        if not session_id:
-            import uuid
-            session_id = str(uuid.uuid4())
-        
-        # n8n webhook URL - use environment variable with fallback
-        n8n_webhook_url = os.environ.get('AI_AGENT_WEBHOOK_URL', 'https://projecttest5698.app.n8n.cloud/webhook/762bc376-033d-4af0-8f68-e690e811bf31')
-        
-        # Prepare request payload
-        payload = {
-            'message': user_message,
-            'sessionId': session_id
-        }
-        
-        # Call n8n webhook with timeout
-        try:
-            import requests
-            n8n_response = requests.post(
-                n8n_webhook_url,
-                json=payload,
-                headers={'Content-Type': 'application/json'},
-                timeout=25
-            )
-            
-            # Check if request was successful
-            if n8n_response.status_code == 200:
-                n8n_data = n8n_response.json()
-                
-                # Handle different response formats
-                message_text = None
-                
-                # 1. Check for array response with 'output' field (new n8n format)
-                # Example: [{"output": "text content here"}]
-                if isinstance(n8n_data, list) and len(n8n_data) > 0:
-                    first_item = n8n_data[0]
-                    if isinstance(first_item, dict) and 'output' in first_item:
-                        message_text = first_item['output']
-                
-                # 2. Check for RAG JSON with context array
-                elif isinstance(n8n_data, dict) and 'context' in n8n_data:
-                    # Extract first context item or use message field
-                    if n8n_data['context'] and len(n8n_data['context']) > 0:
-                        message_text = n8n_data['context'][0]
-                    else:
-                        message_text = n8n_data.get('message', 'No results found.')
-                
-                # 3. Check for 'output' field in dict
-                elif isinstance(n8n_data, dict) and 'output' in n8n_data:
-                    message_text = n8n_data['output']
-                
-                # 4. Check for response field
-                elif isinstance(n8n_data, dict) and 'response' in n8n_data:
-                    message_text = n8n_data['response']
-                
-                # 5. Check for message field
-                elif isinstance(n8n_data, dict) and 'message' in n8n_data:
-                    message_text = n8n_data['message']
-                
-                # 6. Direct text response
-                elif isinstance(n8n_data, str):
-                    message_text = n8n_data
-                
-                # 7. Fallback - convert to string
-                else:
-                    message_text = str(n8n_data)
-                
-                # Ensure we have a message
-                if not message_text or message_text.strip() == '':
-                    message_text = 'Response received from knowledge base.'
-                
-                response = {
-                    'success': True,
-                    'message': message_text,
-                    'sessionId': session_id,
-                    'timestamp': datetime.utcnow().isoformat(),
-                    'metadata': n8n_data if isinstance(n8n_data, dict) else {}
-                }
-                
-                return jsonify(response)
-            else:
-                # n8n returned error
-                return jsonify({
-                    'success': False,
-                    'message': "Sorry, I'm having trouble accessing knowledge right now.",
-                    'sessionId': session_id,
-                    'error': f'n8n returned status {n8n_response.status_code}'
-                }), 200  # Return 200 to show fallback message
-                
-        except requests.exceptions.Timeout:
-            print(f"⚠️ n8n webhook timeout after 30 seconds")
-            return jsonify({
-                'success': False,
-                'message': "Sorry, the request took too long. Please try again.",
-                'sessionId': session_id
-            }), 200
-            
-        except requests.exceptions.RequestException as e:
-            print(f"❌ n8n webhook error: {type(e).__name__}: {e}")
-            return jsonify({
-                'success': False,
-                'message': "Sorry, I'm having trouble accessing knowledge right now.",
-                'sessionId': session_id,
-                'error': str(e)
-            }), 200
-        
-    except Exception as e:
-        print(f"❌ Chat API error: {type(e).__name__}: {e}")
-        import traceback
-        traceback.print_exc()
-        return jsonify({
-            'success': False,
-            'message': "An unexpected error occurred. Please try again.",
-            'error': str(e)
-        }), 500
+        result = agent_client.call_n8n(user_message, session_id)
+        fallback = False
+    except (N8NUnavailableError, N8NResponseParseError):
+        result = agent_client.keyword_fallback(user_message)
+        fallback = True
+
+    return jsonify({
+        'success': True,
+        'message': result.get('answer', ''),
+        'tool_cards': result.get('tool_cards', []),
+        'sources': result.get('sources', []),
+        'fallback': fallback,
+        'sessionId': session_id,
+        'timestamp': datetime.utcnow().isoformat(),
+    })
 
 @app.route('/api/bookmark/tool/<int:tool_id>', methods=['POST'])
 @login_required
