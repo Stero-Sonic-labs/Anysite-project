@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "ai-color-palette",
+        "value": "*",
+        "files": [
+          "templates/base.html"
+        ],
+        "createdAt": "2026-12-15T07:53:07.608Z",
+        "reason": "brand palette from the original authors: blue-500 to purple-600 gradient reused six times in this file and in home, login, register and ai_agent templates; attribution unknown, not introduced by this change"
+      }
+    ]
+  }
+}
