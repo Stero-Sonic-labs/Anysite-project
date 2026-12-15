@@ -33,7 +33,7 @@ _STOPWORDS = frozenset(
     your""".split()
 )
 
-MAX_CANDIDATES = 25
+MAX_CANDIDATES = 12
 
 # Tool rows change only on import/redeploy, so keep one copy in the process.
 _CACHE: list[dict[str, Any]] | None = None
@@ -126,23 +126,28 @@ def _model() -> str:
     return _first_env("LLM_MODEL", "QWEN_MODEL") or "qwen-plus"
 
 
-_SYSTEM_PROMPT = """You are AnySite Hub's tool-matching assistant.
+_GREETINGS = frozenset(
+    """hi hii hiya hello hey heya yo high hai vanakkam namaste namaskaram
+    thanks thank thankyou thx ok okay cool test testing""".split()
+)
 
-The user describes a task. You get CANDIDATE TOOLS from the site's database. Pick only
-tools from that list (exact names) that are actually needed, and explain how to use them.
+_GREETING_REPLY = (
+    "Hi! I'm the AnySite Hub assistant. Tell me what you're trying to get done — "
+    "for example *\"turn my handwritten notes into slides\"*, *\"make a video from a blog post\"* "
+    "or *\"write a cover letter\"* — and I'll name the tools and the steps."
+)
 
-Rules:
-- Use the minimum sufficient set of candidates. Never invent a tool.
-- If the workflow needs 3 or more tools, write numbered steps: one action per step, each
-  naming exactly one tool, in the order the user should perform them.
-- If one tool is enough, still give short numbered steps for using it.
-- Be concrete: say what to put in, what to expect out.
-- Consider the user's skill level; assume they have never used these tools.
+_SYSTEM_PROMPT = """You match AI tools to a task and explain how to use them.
 
-Reply with JSON only:
-{"summary": "<2 sentences on the approach>",
- "steps": ["1. <action naming one tool>", "2. ..."],
- "tools": ["<exact candidate name>", ...]}"""
+Pick only tools from CANDIDATE TOOLS, by exact name. Never invent one.
+
+- Fewest tools that get the job done.
+- 3+ tools: numbered steps, one action per step, each step naming exactly one tool.
+- One tool: still give short numbered steps.
+- Be concrete and brief: what goes in, what comes out.
+
+JSON only:
+{"summary": "<1-2 sentences>", "steps": ["1. <action>", "2. ..."], "tools": ["<name>", ...]}"""
 
 
 def _candidate_block(candidates: list[dict[str, Any]]) -> str:
@@ -193,7 +198,12 @@ def _ask_llm(message: str, candidates: list[dict[str, Any]]) -> dict[str, Any] |
     payload = {
         "model": _model(),
         "temperature": 0.3,
+        "max_tokens": int(os.environ.get("LLM_MAX_TOKENS", "450")),
         "response_format": {"type": "json_object"},
+        # DashScope/reasoning-capable models: keep it shallow, latency matters more than
+        # deliberation for picking tools. Unknown params are dropped on a 400 (below).
+        "enable_thinking": False,
+        "reasoning_effort": "low",
         "messages": [
             {"role": "system", "content": _SYSTEM_PROMPT},
             {
@@ -204,16 +214,21 @@ def _ask_llm(message: str, candidates: list[dict[str, Any]]) -> dict[str, Any] |
             },
         ],
     }
+    url = f"{_base_url()}/chat/completions"
+    headers = {
+        "Authorization": f"Bearer {_api_key()}",
+        "Content-Type": "application/json",
+    }
+    timeout = int(os.environ.get("LLM_TIMEOUT", os.environ.get("QWEN_TIMEOUT", "30")))
     try:
-        resp = requests.post(
-            f"{_base_url()}/chat/completions",
-            json=payload,
-            headers={
-                "Authorization": f"Bearer {_api_key()}",
-                "Content-Type": "application/json",
-            },
-            timeout=int(os.environ.get("LLM_TIMEOUT", os.environ.get("QWEN_TIMEOUT", "30"))),
-        )
+        resp = requests.post(url, json=payload, headers=headers, timeout=timeout)
+        if resp.status_code == 400 and (
+            "enable_thinking" in resp.text or "reasoning_effort" in resp.text
+        ):
+            # endpoint doesn't know the reasoning knobs: retry without them
+            for key in ("enable_thinking", "reasoning_effort"):
+                payload.pop(key, None)
+            resp = requests.post(url, json=payload, headers=headers, timeout=timeout)
         resp.raise_for_status()
         content = resp.json()["choices"][0]["message"]["content"]
     except Exception as exc:
@@ -250,6 +265,21 @@ def _retrieval_only_result(message: str, candidates: list[dict[str, Any]]) -> di
     }
 
 
+def _is_smalltalk(message: str) -> bool:
+    words = [w for w in re.findall(r"[a-z']+", message.lower()) if w]
+    return bool(words) and len(words) <= 2 and all(w in _GREETINGS for w in words)
+
+
+def _smalltalk_result() -> dict[str, Any]:
+    return {
+        "answer": _GREETING_REPLY,
+        "tool_cards": [],
+        "sources": [],
+        "fallback": False,
+        "steps": [],
+    }
+
+
 def _fallback_result(message: str) -> dict[str, Any]:
     """Guarantee the response contract even if the keyword path omits a key."""
     import agent_client
@@ -274,6 +304,8 @@ def answer_question(message: str, session_id: str | None = None) -> dict[str, An
     message = (message or "").strip()
     if not message:
         return {"answer": "", "tool_cards": [], "sources": [], "fallback": True, "steps": []}
+    if _is_smalltalk(message):
+        return _smalltalk_result()  # instant, free, and no odd "describe a task" scolding
 
     if os.environ.get("N8N_WEBHOOK_URL"):
         try:
