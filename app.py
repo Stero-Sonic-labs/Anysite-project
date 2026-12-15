@@ -2289,11 +2289,15 @@ def register():
             user.email_verified_at = datetime.utcnow()
         db.session.add(user)
         db.session.commit()
-        try:
-            send_verification_email(user)
-        except Exception as e:
-            print(f"Failed to send verification email: {e}")
-        return render_template('login.html', error='Account created. We sent a verification link to your email. Please verify to sign in.')
+        if app.config.get('MAIL_USERNAME'):
+            try:
+                send_verification_email(user)
+            except Exception as e:
+                print(f"Failed to send verification email: {e}")
+            message = 'Account created. We sent a verification link to your email. Please verify to sign in.'
+        else:
+            message = 'Account created. Sign in with your username and password.'
+        return render_template('login.html', error=message)
 
     return render_template('register.html')
 
