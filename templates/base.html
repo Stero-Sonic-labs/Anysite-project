@@ -64,8 +64,8 @@
   <meta name="msapplication-config" content="/static/browserconfig.xml">
 
   <!-- Theme Color -->
-  <meta name="theme-color" content="#3b82f6">
-  <meta name="msapplication-TileColor" content="#3b82f6">
+  <meta name="theme-color" content="#1d4ed8">
+  <meta name="msapplication-TileColor" content="#1d4ed8">
 
   <!-- Additional SEO Meta Tags -->
   <meta name="format-detection" content="telephone=no">
@@ -131,473 +131,322 @@
     })(window, document, "clarity", "script", "thvg8wff58");
   </script>
 
-  <!-- Tailwind CSS — precompiled by tailwind/ (npm run build), 9 KB gzipped.
-       The CDN compiler shipped ~400 KB of JavaScript that rebuilt this CSS in every
-       browser on every page load; the output is identical. -->
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
   <!-- Prevent theme flickering by setting dark mode immediately -->
   <script>
       (function () {
-        const savedDarkMode = localStorage.getItem('darkMode');
-        const shouldDark = savedDarkMode === 'true' || (!savedDarkMode && true); // Default to dark theme
+        const saved = localStorage.getItem('darkMode');
+        // First visit follows the OS; after that the visitor's toggle wins.
+        const shouldDark = saved === 'true' ||
+          (saved === null && window.matchMedia('(prefers-color-scheme: dark)').matches);
         if (shouldDark) {
           document.documentElement.classList.add('dark');
         }
       })();
   </script>
+  <style>
+    @keyframes toggle__animation {
+
+      0%,
+      100% {
+        transform: translateY(-10px) rotateX(15deg) rotateY(-20deg);
+      }
+
+      50% {
+        transform: translateY(0px) rotateX(15deg) rotateY(-20deg);
+      }
+    }
+
+    /* Legacy helpers kept for pages still on the old markup */
+    .gradient-bg {
+      background: #1d4ed8;
+    }
+
+    .card-hover {
+      transition: box-shadow 0.16s ease;
+    }
+
+    .card-hover:hover {
+      box-shadow: 0 6px 16px -8px rgba(20, 22, 25, 0.28);
+    }
+
+    @keyframes tilt {
+      0% {
+        transform: rotate(0deg);
+      }
+
+      25% {
+        transform: rotate(-10deg);
+      }
+
+      75% {
+        transform: rotate(10deg);
+      }
+
+      100% {
+        transform: rotate(0deg);
+      }
+    }
+  </style>
+  <!-- Design system: paper, ink, one blue. Loaded after Tailwind so its
+       component classes win over legacy utilities still on older pages. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
+  <!-- legacy utility classes: the pages that have not moved to the design system yet -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}">
   {% block head_extra %}{% endblock %}
 </head>
 
-<body class="bg-gray-50 dark:bg-gray-900 min-h-screen">
+<body class="min-h-screen">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
   <!-- Navigation -->
-  <nav class="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 sticky top-0 z-50"
-    role="navigation" aria-label="Main navigation">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex justify-between items-center h-16">
-        <!-- Logo -->
-        <a href="{{ url_for('home') }}" class="flex items-center space-x-2" aria-label="Homepage">
-          <img src="{{ url_for('static', filename='logo-icon.svg') }}" alt="ANY SITE HUB Logo" class="h-8 w-8">
-          <span class="hidden sm:block text-xl font-bold text-gray-900 dark:text-white">ANY SITE HUB</span>
+  <header class="site-header">
+    <div class="container">
+      <div class="site-header__inner">
+        <a href="{{ url_for('home') }}" class="wordmark" aria-label="ANY SITE HUB, home">
+          <img src="{{ url_for('static', filename='logo-icon.svg') }}" alt="" width="22" height="22">
+          <span>ANY SITE HUB</span>
         </a>
-        <!-- Desktop Navigation -->
-        <div class="hidden md:flex items-center space-x-8">
+
+        <nav class="site-nav" aria-label="Main">
+          <a href="{{ url_for('tools') }}"
+            {% if request.endpoint == 'tools' %}aria-current="page"{% endif %}>Tools</a>
           <a href="{{ url_for('categories') }}"
-            class="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors {% if request.endpoint == 'categories' %}font-bold underline{% endif %}">
-            Categories
-          </a>
-          <a href="{{ url_for('search') }}"
-            class="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors {% if request.endpoint == 'search' %}font-bold underline{% endif %}">
-            Search
-          </a>
+            {% if request.endpoint == 'categories' %}aria-current="page"{% endif %}>Categories</a>
+          <a href="{{ url_for('prompts') }}"
+            {% if request.endpoint in ['prompts', 'prompt_detail'] %}aria-current="page"{% endif %}>Prompts</a>
           {% if current_user.is_authenticated %}
           <a href="{{ url_for('ai_agent') }}"
-            class="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors {% if request.endpoint == 'ai_agent' %}font-bold underline{% endif %}">
-            AI Agent
-          </a>
+            {% if request.endpoint == 'ai_agent' %}aria-current="page"{% endif %}>Assistant</a>
+          {% else %}
+          <button type="button" onclick="openAIAssistant()">Assistant</button>
           {% endif %}
-          <a href="{{ url_for('prompts') }}"
-            class="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors {% if request.endpoint == 'prompts' %}font-bold underline{% endif %}">
-            Prompts
-          </a>
-          <button onclick="openAIAssistant()"
-            class="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-            AI Assistant
-          </button>
           <a href="{{ url_for('community') }}"
-            class="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors {% if request.endpoint == 'community' %}font-bold underline{% endif %}">
-            Community
-          </a>
-          <!-- Dark Mode Toggle -->
-          <label class="relative inline-block w-16 h-9 align-middle mx-2" aria-label="Toggle dark mode">
-            <input id="darkModeToggle" type="checkbox" class="peer sr-only" />
-            <span
-              class="absolute inset-0 cursor-pointer rounded-full bg-sky-400 transition-colors duration-400 peer-checked:bg-[#183153]"></span>
-            <span
-              class="absolute bottom-[2px] left-[2px] h-[30px] w-[30px] rounded-full bg-gray-200 transition-transform duration-400 peer-checked:translate-x-[30px] z-[2]"></span>
-            <span class="absolute top-[6px] left-[36px] w-6 h-6 z-[1] animate-[spin_15s_linear_infinite]">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="#ffde3bff" viewBox="0 0 24 24">
-                <circle r="5" cy="12" cx="12"></circle>
-                <path
-                  d="m21 13h-1a1 1 0 0 1 0-2h1a1 1 0 0 1 0 2zm-17 0h-1a1 1 0 0 1 0-2h1a1 1 0 0 1 0 2zm13.66-5.66a1 1 0 0 1 -.66-.29 1 1 0 0 1 0-1.41l.71-.71a1 1 0 1 1 1.41 1.41l-.71.71a1 1 0 0 1 -.75.29zm-12.02 12.02a1 1 0 0 1 -.71-.29 1 1 0 0 1 0-1.41l.71-.66a1 1 0 0 1 1.41 1.41l-.71.71a1 1 0 0 1 -.7.24zm6.36-14.36a1 1 0 0 1 -1-1v-1a1 1 0 0 1 2 0v1a1 1 0 0 1 -1 1zm0 17a1 1 0 0 1 -1-1v-1a1 1 0 0 1 2 0v1a1 1 0 0 1 -1 1zm-5.66-14.66a1 1 0 0 1 -.7-.29l-.71-.71a1 1 0 0 1 1.41-1.41l.71.71a1 1 0 0 1 0 1.41 1 1 0 0 1 -.71.29zm12.02 12.02a1 1 0 0 1 -.7-.29l-.66-.71a1 1 0 0 1 1.36-1.36l.71.71a1 1 0 0 1 0 1.41 1 1 0 0 1 -.71.24z">
-                </path>
-              </svg>
-            </span>
-            <span class="absolute top-[5px] left-[5px] w-6 h-5 z-[1] fill-sky-400 animate-[tilt_5s_linear_infinite]">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512">
-                <path
-                  d="m223.5 32c-123.5 0-223.5 100.3-223.5 224s100 224 223.5 224c60.6 0 115.5-24.2 155.8-63.4 5-4.9 6.3-12.5 3.1-18.7s-10.1-9.7-17-8.5c-9.8 1.7-19.8 2.6-30.1 2.6-96.9 0-175.5-78.8-175.5-176 0-65.8 36-123.1 89.3-153.3 6.1-3.5 9.2-10.5 7.7-17.3s-7.3-11.9-14.3-12.5c-6.3-.5-12.6-.8-19-.8z">
-                </path>
-              </svg>
-            </span>
-          </label>
-          <!-- User Menu -->
+            {% if request.endpoint in ['community', 'community.detail'] %}aria-current="page"{% endif %}>Community</a>
+        </nav>
+
+        <div class="header-actions">
+          <button type="button" class="icon-btn icon-btn--chat" onclick="openAIAssistant()" aria-label="Open AI assistant">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 12a7 7 0 0 1-7 7H8l-4 3v-8a7 7 0 1 1 16-2Z"/>
+              <path stroke-linecap="round" d="M9 10.5h6M9 13.8h4"/>
+            </svg>
+          </button>
+
+          <button type="button" class="icon-btn" id="themeToggle" aria-pressed="false"
+            aria-label="Switch to light theme">
+            <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.6" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.5 8.5 0 1 0 10.2 10.2Z"/>
+            </svg>
+            <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.6" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/>
+              <path stroke-linecap="round"
+                d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/>
+            </svg>
+          </button>
+
           {% if current_user.is_authenticated %}
-          <div class="relative">
-            <button type="button" aria-haspopup="true" aria-controls="userMenu" aria-expanded="false"
-              id="userMenuButton"
-              class="flex items-center space-x-2 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors">
-              <div
-                class="w-8 h-8 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center">
-                <span class="text-white text-sm" aria-label="User Avatar">{{ current_user.avatar|e }}</span>
-              </div>
+          <div class="user-wrap">
+            <button type="button" id="userMenuButton" class="icon-btn" aria-haspopup="true"
+              aria-controls="userMenu" aria-expanded="false" aria-label="Account menu">
+              <span class="avatar" aria-hidden="true">{{ (current_user.username or "?")[:1]|upper }}</span>
             </button>
-            <div id="userMenu"
-              class="hidden absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-100 dark:border-gray-700 py-2"
-              role="menu" aria-labelledby="userMenuButton">
-              <a href="{{ url_for('dashboard') }}"
-                class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                role="menuitem">
-                Dashboard
-              </a>
-              <a href="{{ url_for('dashboard') }}"
-                class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                role="menuitem">
-                Saved Tools
-              </a>
-              <a href="{{ url_for('logout') }}"
-                class="block px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                role="menuitem">
-                Logout
-              </a>
+            <div id="userMenu" class="user-menu" role="menu" aria-labelledby="userMenuButton" hidden>
+              <a href="{{ url_for('dashboard') }}" role="menuitem">Dashboard</a>
+              <a href="{{ url_for('dashboard') }}" role="menuitem">Saved tools</a>
+              <a href="{{ url_for('logout') }}" role="menuitem">Log out</a>
             </div>
           </div>
           {% else %}
-          <div class="flex items-center space-x-4">
-            <a href="{{ url_for('login') }}"
-              class="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-              Login
-            </a>
-            <a href="{{ url_for('register') }}"
-              class="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors">
-              Sign Up
-            </a>
-          </div>
+          <a href="{{ url_for('login') }}" class="btn btn-ghost">Log in</a>
+          <a href="{{ url_for('register') }}" class="btn btn-primary">Sign up</a>
           {% endif %}
-        </div>
-        <!-- Mobile Menu Button -->
-        <button type="button" aria-label="Toggle mobile menu" id="mobileMenuButton"
-          class="md:hidden p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
-          <svg class="w-6 h-6 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-            aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
-          </svg>
-        </button>
-      </div>
-      <!-- Mobile Menu -->
-      <div id="mobileMenu" class="hidden md:hidden border-t border-gray-100 dark:border-gray-700 py-4" role="menu">
-        <div class="flex flex-col space-y-4">
-          <a href="{{ url_for('categories') }}"
-            class="block px-4 py-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-            role="menuitem">
-            Categories
-          </a>
-          <a href="{{ url_for('search') }}"
-            class="block px-4 py-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-            role="menuitem">
-            Search
-          </a>
-          {% if current_user.is_authenticated %}
-          <a href="{{ url_for('ai_agent') }}"
-            class="block px-4 py-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-            role="menuitem">
-            AI Agent
-          </a>
-          {% endif %}
-          <a href="{{ url_for('prompts') }}"
-            class="block px-4 py-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-            role="menuitem">
-            Prompts
-          </a>
-          <a href="{{ url_for('community') }}"
-            class="block px-4 py-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-            role="menuitem">
-            Community
-          </a>
-          <!-- Dark Mode Toggle (Mobile) -->
-          <label for="darkModeToggleMobile" class="relative inline-block w-16 h-9 align-middle mx-2"
-            aria-label="Toggle dark mode">
-            <input id="darkModeToggleMobile" type="checkbox" class="peer sr-only" aria-checked="false" />
-            <span
-              class="absolute inset-0 cursor-pointer rounded-full bg-sky-400 transition-colors duration-400 peer-checked:bg-[#183153]"></span>
-            <span
-              class="absolute bottom-[2px] left-[2px] h-[30px] w-[30px] rounded-full bg-gray-200 transition-transform duration-400 peer-checked:translate-x-[30px] z-[2]"></span>
-            <span class="absolute top-[6px] left-[36px] w-6 h-6 z-[1] animate-[spin_15s_linear_infinite]">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="#ffd43b" viewBox="0 0 24 24">
-                <circle r="5" cy="12" cx="12"></circle>
-                <path
-                  d="m21 13h-1a1 1 0 0 1 0-2h1a1 1 0 0 1 0 2zm-17 0h-1a1 1 0 0 1 0-2h1a1 1 0 0 1 0 2zm13.66-5.66a1 1 0 0 1 -.66-.29 1 1 0 0 1 0-1.41l.71-.71a1 1 0 1 1 1.41 1.41l-.71.71a1 1 0 0 1 -.75.29zm-12.02 12.02a1 1 0 0 1 -.71-.29 1 1 0 0 1 0-1.41l.71-.66a1 1 0 0 1 1.41 1.41l-.71.71a1 1 0 0 1 -.7.24zm6.36-14.36a1 1 0 0 1 -1-1v-1a1 1 0 0 1 2 0v1a1 1 0 0 1 -1 1zm0 17a1 1 0 0 1 -1-1v-1a1 1 0 0 1 2 0v1a1 1 0 0 1 -1 1zm-5.66-14.66a1 1 0 0 1 -.7-.29l-.71-.71a1 1 0 0 1 1.41-1.41l.71.71a1 1 0 0 1 0 1.41 1 1 0 0 1 -.71.29zm12.02 12.02a1 1 0 0 1 -.7-.29l-.66-.71a1 1 0 0 1 1.36-1.36l.71.71a1 1 0 0 1 0 1.41 1 1 0 0 1 -.71.24z">
-                </path>
-              </svg>
-            </span>
-            <span class="absolute top-[5px] left-[5px] w-6 h-6 z-[1] fill-sky-400 animate-[tilt_5s_linear_infinite]">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512">
-                <path
-                  d="m223.5 32c-123.5 0-223.5 100.3-223.5 224s100 224 223.5 224c60.6 0 115.5-24.2 155.8-63.4 5-4.9 6.3-12.5 3.1-18.7s-10.1-9.7-17-8.5c-9.8 1.7-19.8 2.6-30.1 2.6-96.9 0-175.5-78.8-175.5-176 0-65.8 36-123.1 89.3-153.3 6.1-3.5 9.2-10.5 7.7-17.3s-7.3-11.9-14.3-12.5c-6.3-.5-12.6-.8-19-.8z">
-                </path>
-              </svg>
-            </span>
-          </label>
-          {% if current_user.is_authenticated %}
-          <a href="{{ url_for('dashboard') }}"
-            class="block px-4 py-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-            role="menuitem">
-            Dashboard
-          </a>
-          <a href="{{ url_for('logout') }}"
-            class="block px-4 py-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-            role="menuitem">
-            Logout
-          </a>
-          {% else %}
-          <a href="{{ url_for('login') }}"
-            class="block px-4 py-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-            role="menuitem">
-            Login
-          </a>
-          <a href="{{ url_for('register') }}"
-            class="block px-4 py-2 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-            role="menuitem">
-            Sign Up
-          </a>
-          {% endif %}
+
+          <button type="button" class="icon-btn menu-btn" id="mobileMenuButton" aria-label="Open menu"
+            aria-expanded="false" aria-controls="mobileNav">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path stroke-linecap="round" d="M3.5 7h17M3.5 12h17M3.5 17h17"/>
+            </svg>
+          </button>
         </div>
       </div>
     </div>
-  </nav>
+
+    <div class="mobile-nav" id="mobileNav">
+      <div class="container">
+        <ul>
+          <li><a href="{{ url_for('tools') }}">Tools</a></li>
+          <li><a href="{{ url_for('categories') }}">Categories</a></li>
+          <li><a href="{{ url_for('prompts') }}">Prompts</a></li>
+          {% if current_user.is_authenticated %}
+          <li><a href="{{ url_for('dashboard') }}">Dashboard</a></li>
+          {% endif %}
+          <li><a href="{{ url_for('community') }}">Community</a></li>
+          <li><button type="button" onclick="openAIAssistant()">Assistant</button></li>
+          {% if current_user.is_authenticated %}
+          <li><a href="{{ url_for('logout') }}">Log out</a></li>
+          {% else %}
+          <li><a href="{{ url_for('login') }}">Log in</a></li>
+          <li><a href="{{ url_for('register') }}">Sign up</a></li>
+          {% endif %}
+        </ul>
+      </div>
+    </div>
+  </header>
   <!-- Main Content -->
   <main id="main-content" tabindex="-1">
     {% block content %}{% endblock %}
   </main>
   <!-- Footer -->
-  <footer class="bg-gray-900 text-white py-12" role="contentinfo">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
-        <div>
-          <h3 class="text-lg font-semibold mb-4">{{ SITE_NAME }}</h3>
-          <p class="text-gray-400">Your go-to global hub for discovering AI tools, prompts, workflows, and
-            community-driven insights.</p>
-        </div>
-        <div>
-          <h4 class="font-semibold mb-4">Explore</h4>
-          <ul class="space-y-2 text-gray-400">
-            <li><a href="{{ url_for('categories') }}" class="hover:text-white transition-colors">Tools</a></li>
-            <li><a href="{{ url_for('prompts') }}" class="hover:text-white transition-colors">Prompts</a></li>
-            <li><a href="{{ url_for('community') }}" class="hover:text-white transition-colors">Community</a></li>
-            {% if current_user.is_authenticated %}
-            <li><a href="{{ url_for('ai_agent') }}" class="hover:text-white transition-colors">AI Agent</a></li>
-            {% endif %}
-          </ul>
-        </div>
-        <div>
-          <h4 class="font-semibold mb-4">Community</h4>
-          <ul class="space-y-2 text-gray-400">
-            <li><a href="https://www.sterosoniclabs.tech/" target="_blank" rel="noopener noreferrer"
-                class="hover:text-white transition-colors">About</a></li>
-            <li><a href="https://www.sterosoniclabs.tech/" target="_blank" rel="noopener noreferrer"
-                class="hover:text-white transition-colors">Contact</a></li>
-            <li><a href="{{ url_for('privacy') }}" class="hover:text-white transition-colors">Privacy</a></li>
-            <li><a href="{{ url_for('terms') }}" class="hover:text-white transition-colors">Terms</a></li>
-          </ul>
-        </div>
-        <div>
-          <h4 class="font-semibold mb-4">Newsletter</h4>
-          <p class="text-gray-400 mb-4">Get weekly updates on the latest AI tools and insights.</p>
-          <form class="flex" aria-label="Newsletter subscription"
-            onsubmit="event.preventDefault(); subscribeNewsletter();">
-            <label for="newsletter-email" class="sr-only">Email address</label>
-            <input id="newsletter-email" type="email" placeholder="Enter your email" required
-              class="flex-1 px-3 py-2 bg-gray-800 border border-gray-700 rounded-l-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-            <button type="submit"
-              class="px-4 py-2 bg-blue-600 text-white rounded-r-lg hover:bg-blue-700 transition-colors">
-              Subscribe
-            </button>
-          </form>
-          <div id="newsletter-message" class="text-sm mt-2"></div>
-        </div>
-      </div>
-      <div class="border-t border-gray-800 mt-8 pt-8 text-center text-gray-400">
-        <p>&copy; 2025 STERO SONIC LABS. All rights reserved.</p>
+  <footer class="site-footer" role="contentinfo">
+    <div class="container">
+      <div class="colophon">
+        <p>ANY SITE HUB indexes AI tools, prompts and community threads. Built by STERO SONIC LABS.</p>
+        <nav class="colophon__links" aria-label="Footer">
+          <a href="{{ url_for('tools') }}">Tools</a>
+          <a href="{{ url_for('categories') }}">Categories</a>
+          <a href="{{ url_for('prompts') }}">Prompts</a>
+          <a href="{{ url_for('community') }}">Community</a>
+          <a href="{{ url_for('how_it_works') }}">How it works</a>
+          <a href="{{ url_for('privacy') }}">Privacy</a>
+          <a href="{{ url_for('terms') }}">Terms</a>
+        </nav>
+        <p class="mono">&copy; {{ current_year }}</p>
       </div>
     </div>
   </footer>
   <script defer>
     document.addEventListener('DOMContentLoaded', function () {
-      // Dark mode toggle sync (theme already set by inline script)
       const html = document.documentElement;
-      const darkModeToggles = [
-        document.getElementById('darkModeToggle'),
-        document.getElementById('darkModeToggleMobile')
-      ];
-      const savedDarkMode = localStorage.getItem('darkMode');
-      const shouldDark = savedDarkMode === 'true' || (!savedDarkMode && true); // Default to dark theme
-      // Sync toggle states with current theme
-      darkModeToggles.forEach(t => { if (t) t.checked = shouldDark; });
-      darkModeToggles.forEach(toggle => {
-        if (toggle) {
-          toggle.addEventListener('change', function () {
-            html.classList.toggle('dark', this.checked);
-            localStorage.setItem('darkMode', this.checked ? 'true' : 'false');
-            darkModeToggles.forEach(t => { if (t && t !== this) t.checked = this.checked; });
-          });
-        }
+      const themeToggle = document.getElementById('themeToggle');
+
+      function paintTheme() {
+        const isDark = html.classList.contains('dark');
+        if (!themeToggle) return;
+        themeToggle.setAttribute('aria-pressed', String(isDark));
+        themeToggle.setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
+      }
+      paintTheme();
+
+      themeToggle?.addEventListener('click', function () {
+        const isDark = html.classList.toggle('dark');
+        localStorage.setItem('darkMode', isDark ? 'true' : 'false');
+        paintTheme();
       });
-      // Mobile menu logic
+
       const mobileMenuButton = document.getElementById('mobileMenuButton');
-      const mobileMenu = document.getElementById('mobileMenu');
-      mobileMenuButton.addEventListener('click', () => {
-        mobileMenu.classList.toggle('hidden');
+      const mobileNav = document.getElementById('mobileNav');
+      function setMobileMenu(open) {
+        if (!mobileNav || !mobileMenuButton) return;
+        mobileNav.classList.toggle('is-open', open);
+        mobileMenuButton.setAttribute('aria-expanded', String(open));
+        mobileMenuButton.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      }
+      mobileMenuButton?.addEventListener('click', () => setMobileMenu(!mobileNav.classList.contains('is-open')));
+      mobileNav?.querySelectorAll('a, button').forEach(el => {
+        el.addEventListener('click', () => setMobileMenu(false));
       });
-      // User menu logic
+
       const userMenuButton = document.getElementById('userMenuButton');
       const userMenu = document.getElementById('userMenu');
-      if (userMenuButton && userMenu) {
-        userMenuButton.addEventListener('click', function (e) {
-          e.stopPropagation();
-          userMenu.classList.toggle('hidden');
-          this.setAttribute('aria-expanded', userMenu.classList.contains('hidden') ? 'false' : 'true');
-        });
+      function setUserMenu(open) {
+        if (!userMenu || !userMenuButton) return;
+        userMenu.hidden = !open;
+        userMenuButton.setAttribute('aria-expanded', String(open));
       }
-      // Close menus on outside click
-      document.addEventListener('click', function (event) {
-        if (userMenu && !event.target.closest('.relative')) {
-          userMenu.classList.add('hidden');
-          if (userMenuButton) userMenuButton.setAttribute('aria-expanded', 'false');
-        }
-        if (mobileMenu && !event.target.closest('#mobileMenu') && !event.target.closest('#mobileMenuButton')) {
-          mobileMenu.classList.add('hidden');
+      userMenuButton?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setUserMenu(userMenu.hidden);
+      });
+
+      document.addEventListener('click', (event) => {
+        if (userMenu && !event.target.closest('.user-wrap')) setUserMenu(false);
+        if (mobileNav && mobileNav.classList.contains('is-open')
+          && !event.target.closest('#mobileNav') && !event.target.closest('#mobileMenuButton')) {
+          setMobileMenu(false);
         }
       });
-      // Close mobile menu on selection
-      if (mobileMenu) {
-        mobileMenu.querySelectorAll('a').forEach(link => {
-          link.addEventListener('click', () => { mobileMenu.classList.add('hidden'); });
-        });
-      }
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        setUserMenu(false);
+        setMobileMenu(false);
+      });
     });
-    // Newsletter subscription (demo error handling)
-    function subscribeNewsletter() {
-      const email = document.getElementById('newsletter-email').value;
-      const message = document.getElementById('newsletter-message');
-      if (!/\S+@\S+\.\S+/.test(email)) {
-        message.textContent = 'Please enter a valid email address.';
-        message.classList.add('text-red-400');
-        return;
-      }
-      // Simulate success
-      message.textContent = 'Thank you for subscribing!';
-      message.classList.remove('text-red-400');
-      message.classList.add('text-green-400');
-    }
   </script>
 
-  <!-- AI Assistant Modal -->
-  <div id="aiAssistantModal"
-    class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col">
-      <!-- Modal Header -->
-      <div class="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
-        <h2 class="text-xl font-bold text-gray-900 dark:text-white flex items-center">
-          <span class="mr-2">🤖</span> AI Assistant
-        </h2>
-        <button onclick="closeAIAssistant()"
-          class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+  <!-- AI assistant -->
+  <div id="aiAssistantModal" class="chat-scrim" role="dialog" aria-modal="true"
+    aria-labelledby="aiAssistantTitle" hidden>
+    <div class="chat-panel">
+      <div class="chat-head">
+        <span id="aiAssistantTitle">Assistant</span>
+        <button type="button" class="icon-btn" onclick="closeAIAssistant()" aria-label="Close assistant">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/>
           </svg>
         </button>
       </div>
-
-      <!-- Chat Messages -->
-      <div id="aiChatMessages" class="flex-1 overflow-y-auto p-4 space-y-4">
-        <!-- Welcome Message -->
-        <div class="flex items-start space-x-3">
-          <div
-            class="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
-            <span class="text-white text-sm">🤖</span>
-          </div>
-          <div class="flex-1">
-            <div class="bg-gray-100 dark:bg-gray-700 rounded-lg p-3">
-              <p class="text-sm text-gray-800 dark:text-gray-200">
-                Hello! I'm your AI Assistant. Ask me anything about AI tools, prompts, and workflows!
-              </p>
-            </div>
-          </div>
-        </div>
+      <div id="aiChatMessages" class="chat-log" aria-live="polite">
+        <div class="chat-msg chat-msg--bot">Ask about any tool, prompt or workflow in the index.</div>
       </div>
-
-      <!-- Input Area -->
-      <div class="border-t border-gray-200 dark:border-gray-700 p-4">
-        <form id="aiChatForm" class="flex space-x-2">
-          <input type="text" id="aiMessageInput" placeholder="Type your message..."
-            class="flex-1 px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400"
-            autocomplete="off" />
-          <button type="submit" id="aiSendButton"
-            class="px-4 py-2 text-sm bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg font-medium hover:from-blue-600 hover:to-purple-700 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed">
-            Send
-          </button>
-        </form>
-      </div>
+      <form id="aiChatForm" class="chat-form">
+        <label class="sr-only" for="aiMessageInput">Message</label>
+        <input class="field" id="aiMessageInput" type="text" placeholder="Ask the assistant" autocomplete="off">
+        <button class="btn btn-primary" type="submit" id="aiSendButton">Send</button>
+      </form>
     </div>
   </div>
 
   <script>
-    // AI Assistant Modal Functions
-    let aiSessionId = localStorage.getItem('ai_assistant_session_id') || `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    let aiSessionId = localStorage.getItem('ai_assistant_session_id') || `session_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
     localStorage.setItem('ai_assistant_session_id', aiSessionId);
+    let assistantReturnFocus = null;
 
     function openAIAssistant() {
-      document.getElementById('aiAssistantModal').classList.remove('hidden');
+      const modal = document.getElementById('aiAssistantModal');
+      assistantReturnFocus = document.activeElement;
+      modal.hidden = false;
       document.getElementById('aiMessageInput').focus();
     }
 
     function closeAIAssistant() {
-      document.getElementById('aiAssistantModal').classList.add('hidden');
+      const modal = document.getElementById('aiAssistantModal');
+      if (!modal || modal.hidden) return;
+      modal.hidden = true;
+      assistantReturnFocus?.focus?.();
     }
 
-    // Close on outside click
     document.getElementById('aiAssistantModal')?.addEventListener('click', (e) => {
       if (e.target.id === 'aiAssistantModal') closeAIAssistant();
     });
 
-    // Close on Escape key
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeAIAssistant();
     });
 
     function addAIMessage(text, isUser = false) {
       const chatMessages = document.getElementById('aiChatMessages');
-      const messageDiv = document.createElement('div');
-      messageDiv.className = 'flex items-start space-x-3' + (isUser ? ' justify-end' : '');
-
-      if (isUser) {
-        messageDiv.innerHTML = `
-        <div class="flex-1 flex justify-end">
-          <div class="bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg p-3 max-w-[80%]">
-            <p class="text-sm text-white">${escapeHtml(text)}</p>
-          </div>
-        </div>
-        <div class="flex-shrink-0 w-8 h-8 rounded-full bg-gray-300 dark:bg-gray-600 flex items-center justify-center">
-          <span class="text-gray-700 dark:text-gray-200 text-sm">👤</span>
-        </div>
-      `;
-      } else {
-        messageDiv.innerHTML = `
-        <div class="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
-          <span class="text-white text-sm">🤖</span>
-        </div>
-        <div class="flex-1">
-          <div class="bg-gray-100 dark:bg-gray-700 rounded-lg p-3">
-            <p class="text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap" style="white-space: pre-wrap;" id="msg_${Date.now()}"></p>
-          </div>
-        </div>
-      `;
-      }
-
-      chatMessages.appendChild(messageDiv);
+      const el = document.createElement('div');
+      el.className = 'chat-msg ' + (isUser ? 'chat-msg--me' : 'chat-msg--bot');
+      el.textContent = text;
+      chatMessages.appendChild(el);
       chatMessages.scrollTop = chatMessages.scrollHeight;
-      return messageDiv.querySelector('p');
+      return el;
     }
 
     function showAITypingIndicator() {
       const chatMessages = document.getElementById('aiChatMessages');
-      const indicator = document.createElement('div');
-      indicator.id = 'aiTypingIndicator';
-      indicator.className = 'flex items-start space-x-3';
-      indicator.innerHTML = `
-      <div class="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 flex items-center justify-center">
-        <span class="text-white text-sm">🤖</span>
-      </div>
-      <div class="flex-1">
-        <div class="bg-gray-100 dark:bg-gray-700 rounded-lg p-3">
-          <div class="flex space-x-1">
-            <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
-            <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
-            <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
-          </div>
-        </div>
-      </div>
-    `;
-      chatMessages.appendChild(indicator);
+      const el = document.createElement('div');
+      el.id = 'aiTypingIndicator';
+      el.className = 'chat-msg chat-msg--bot';
+      el.textContent = 'Thinking…';
+      chatMessages.appendChild(el);
       chatMessages.scrollTop = chatMessages.scrollHeight;
     }
 
@@ -607,7 +456,7 @@
 
     function streamAIText(element, text, speed = 12) {
       let index = 0;
-      // Several characters per tick: a full answer types in ~1.5s whatever its length.
+      // Several characters per tick: an answer types in ~1.5s whatever its length.
       const step = Math.max(1, Math.ceil(text.length / 120));
       element.textContent = '';
       const chatMessages = document.getElementById('aiChatMessages');
@@ -638,7 +487,6 @@
       const messageInput = document.getElementById('aiMessageInput');
       const sendButton = document.getElementById('aiSendButton');
       const message = messageInput.value.trim();
-
       if (!message) return;
 
       addAIMessage(message, true);
@@ -652,22 +500,19 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: message, sessionId: aiSessionId })
         });
-
         const data = await response.json();
         removeAITypingIndicator();
-
-        const messageElement = addAIMessage('', false);
-        await streamAIText(messageElement, data.message || "Sorry, I couldn't process that request.");
-
+        const bubble = addAIMessage('', false);
+        await streamAIText(bubble, data.message || "I couldn't read that one. Try a shorter question.");
         if (data.sessionId) {
           aiSessionId = data.sessionId;
           localStorage.setItem('ai_assistant_session_id', aiSessionId);
         }
       } catch (error) {
-        console.error('Error:', error);
+        console.error('Assistant request failed:', error);
         removeAITypingIndicator();
-        const messageElement = addAIMessage('', false);
-        await streamAIText(messageElement, "Sorry, I'm having trouble connecting. Please try again.");
+        const bubble = addAIMessage('', false);
+        bubble.textContent = "The assistant is unreachable right now. Try again in a moment.";
       } finally {
         sendButton.disabled = false;
         messageInput.focus();

@@ -80,6 +80,8 @@ class Tool(db.Model):
     features = db.Column(db.Text, default='[]')  # JSON string
     integrations = db.Column(db.Text, default='[]')  # JSON string
     tags = db.Column(db.Text, default='[]')  # JSON string
+    # Excluded from every public listing; the row stays in the database.
+    hidden = db.Column(db.Boolean, default=False, nullable=False, server_default='0')
     
     # Composite indexes for common queries
     __table_args__ = (

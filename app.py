@@ -379,6 +379,13 @@ with app.app_context():
             with db.engine.begin() as _conn:
                 _conn.execute(_sql(f'ALTER TABLE "user" ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT {default}'))
             print("✅ Added missing user.is_admin column")
+        tool_columns = {col['name'] for col in inspect(db.engine).get_columns('tool')}
+        if 'hidden' not in tool_columns:
+            from sqlalchemy import text as _sql
+            default = '0' if db.engine.dialect.name == 'sqlite' else 'false'
+            with db.engine.begin() as _conn:
+                _conn.execute(_sql(f'ALTER TABLE "tool" ADD COLUMN hidden BOOLEAN NOT NULL DEFAULT {default}'))
+            print("✅ Added missing tool.hidden column")
         if not Tool.query.first():
             from sample_data import create_sample_data
             create_sample_data()
@@ -645,7 +652,7 @@ def domain_from_url(url):
         return (url or '')
 
 @app.template_global()
-def tool_logo(website, size=64):
+def tool_logo_url(website, size=64):
     """Same-origin, server-cached logo URL for a tool.
 
     Templates used to point <img> straight at Google's favicon service, so every card on
@@ -656,6 +663,25 @@ def tool_logo(website, size=64):
     if not domain:
         return url_for('static', filename='img/tool-placeholder.svg')
     return url_for('api.tool_logo', d=domain, s=size)
+
+
+@app.template_filter('tag_list')
+def tag_list(value):
+    """Tags are stored both as JSON arrays and as comma strings; render either.
+
+    Came over with the design-system templates, which iterate tags on prompt cards.
+    """
+    if not value:
+        return []
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+            if isinstance(parsed, list):
+                return [str(tag).strip() for tag in parsed if str(tag).strip()]
+        except (ValueError, TypeError):
+            pass
+        return [tag.strip() for tag in value.split(',') if tag.strip()]
+    return [str(tag).strip() for tag in value if str(tag).strip()]
 
 
 @app.template_filter('format_number')
@@ -3864,4 +3890,115 @@ if __name__ == '__main__':
 
         print("🚀 Starting ANY SITE HUB...")
     
-    app.run(debug=True, host='0.0.0.0', port=5000) 
+    app.run(debug=True, host='0.0.0.0', port=5000)
+
+# =============================================================================
+# Ported from the design-system branch: the catalogue page, its 404, and the intro
+# =============================================================================
+# Error pages
+@app.errorhandler(404)
+def not_found(error):
+    return render_template('404.html'), 404
+
+@app.route('/how-it-works')
+def how_it_works():
+    """The first-run explanation: what the index is and what an account adds."""
+    total_tools = db.session.query(db.func.count(Tool.id)).filter(Tool.hidden == False).scalar() or 0
+    # Same rule as the category index, so the two pages cannot disagree.
+    category_count = db.session.query(Tool.category).filter(
+        Tool.hidden == False, Tool.category != '').group_by(Tool.category).having(
+        db.func.count(Tool.id) >= 5).count()
+    return render_template('how_it_works.html', total_tools=total_tools, category_count=category_count)
+
+@app.route('/tools')
+def tools():
+    try:
+        search = request.args.get('search', '')
+        category_filter = request.args.get('category', 'All')
+        pricing_filter = request.args.get('pricing', 'All')
+        # Reviews are empty across the catalogue, so "most reviewed" is not a useful default.
+        sort_by = request.args.get('sort', 'newest')
+        page = request.args.get('page', 1, type=int)
+        per_page = 12
+        
+        tools = Tool.query.filter(Tool.hidden == False)
+
+        # Apply advanced search filter
+        if search:
+            search_terms = search.split()
+            search_conditions = []
+            
+            for term in search_terms:
+                term_condition = (
+                    Tool.name.ilike(f'%{term}%') |
+                    Tool.description.ilike(f'%{term}%') |
+                    Tool.short_description.ilike(f'%{term}%') |
+                    Tool.category.ilike(f'%{term}%') |
+                    Tool.features.ilike(f'%{term}%') |
+                    Tool.tags.ilike(f'%{term}%')
+                )
+                search_conditions.append(term_condition)
+            
+            # Combine all search terms with AND logic
+            if search_conditions:
+                tools = tools.filter(db.and_(*search_conditions))
+        
+        # Apply filters
+        if category_filter != 'All':
+            tools = tools.filter(Tool.category == category_filter)
+        if pricing_filter != 'All':
+            tools = tools.filter(Tool.pricing == pricing_filter)
+        
+        # Apply sorting with ranking
+        if sort_by == 'popularity':
+            tools = tools.order_by(Tool.review_count.desc(), Tool.rating.desc())
+        elif sort_by == 'rating':
+            tools = tools.order_by(Tool.rating.desc(), Tool.review_count.desc())
+        elif sort_by == 'name':
+            tools = tools.order_by(Tool.name.asc())
+        elif sort_by == 'newest':
+            tools = tools.order_by(Tool.id.desc())
+        elif sort_by == 'relevance' and search:
+            # Custom relevance scoring for search results
+            tools = tools.order_by(
+                db.case(
+                    (Tool.name.ilike(f'%{search}%'), 100),
+                    (Tool.short_description.ilike(f'%{search}%'), 80),
+                    (Tool.description.ilike(f'%{search}%'), 60),
+                    (Tool.category.ilike(f'%{search}%'), 40),
+                    else_=20
+                ).desc(),
+                Tool.rating.desc()
+            )
+        
+        # Pagination
+        pagination = tools.paginate(page=page, per_page=per_page, error_out=False)
+        tools = pagination.items
+        
+        # Build categories list from Tool.category for the dropdown
+        category_names = db.session.query(Tool.category).filter(Tool.hidden == False).distinct().all()
+        categories = [{'name': c[0]} for c in category_names if c[0]]
+        
+        saved_tool_ids = set()
+        if current_user.is_authenticated:
+            saved_tool_ids = {row.tool_id for row in ToolBookmark.query.filter_by(user_id=current_user.id).all()}
+
+        # Sorting by reviews is meaningless while no tool has one; offer it only when it sorts something.
+        has_reviews = db.session.query(Tool.id).filter(
+            Tool.hidden == False, Tool.review_count > 0).first() is not None
+
+        return render_template('tools.html',
+                             tools=tools,
+                             categories=categories,
+                             search=search,
+                             selected_category=category_filter,
+                             selected_pricing=pricing_filter,
+                             sort_by=sort_by,
+                             pagination=pagination,
+                             saved_tool_ids=saved_tool_ids,
+                             has_reviews=has_reviews)
+    except Exception as e:
+        app.logger.exception('Tools page failed: %s', e)
+        return render_template('tools.html', tools=[], categories=[],
+                             search='', selected_category='All', selected_pricing='All',
+                             sort_by='newest', saved_tool_ids=set())

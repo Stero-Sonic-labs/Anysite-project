@@ -1,634 +1,315 @@
 {% extends "base.html" %}
 
-{% block title %}AI Agent — Find the Perfect AI Tools | ANY SITE HUB{% endblock %}
-{% block description %}Ask our AI agent to recommend the best AI tools for your needs. Get personalized suggestions with
-pricing, links, and descriptions.{% endblock %}
+{% block title %}Assistant — ANY SITE HUB{% endblock %}
+{% block description %}Describe the job and the assistant answers with one AI tool, or the ordered steps a task needs
+when one tool cannot finish it.{% endblock %}
 
 {% block head_extra %}
-{# marked.js for markdown rendering — loaded once, minimal footprint #}
 <script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
-<style>
-    /* ── Typing dots ──────────────────────────────────────────────── */
-    .typing-dot {
-        animation: typing-bounce 1.2s infinite ease-in-out;
-    }
-
-    .typing-dot:nth-child(2) {
-        animation-delay: 0.2s;
-    }
-
-    .typing-dot:nth-child(3) {
-        animation-delay: 0.4s;
-    }
-
-    @keyframes typing-bounce {
-
-        0%,
-        80%,
-        100% {
-            transform: translateY(0);
-            opacity: 0.4;
-        }
-
-        40% {
-            transform: translateY(-6px);
-            opacity: 1;
-        }
-    }
-
-    /* ── Markdown prose in bubbles ───────────────────────────────── */
-    .prose-bubble h1,
-    .prose-bubble h2,
-    .prose-bubble h3 {
-        font-weight: 700;
-        margin-bottom: 0.25rem;
-        margin-top: 0.5rem;
-    }
-
-    .prose-bubble p {
-        margin-bottom: 0.5rem;
-    }
-
-    .prose-bubble ul {
-        list-style: disc inside;
-        margin-bottom: 0.5rem;
-    }
-
-    .prose-bubble ol {
-        list-style: decimal inside;
-        margin-bottom: 0.5rem;
-    }
-
-    .prose-bubble li {
-        margin-bottom: 0.125rem;
-    }
-
-    .prose-bubble code {
-        background: rgba(0, 0, 0, 0.07);
-        border-radius: 3px;
-        padding: 0 4px;
-        font-size: 0.85em;
-    }
-
-    .dark .prose-bubble code {
-        background: rgba(255, 255, 255, 0.1);
-    }
-
-    .prose-bubble strong {
-        font-weight: 700;
-    }
-
-    /* ── Tool card slide-in ──────────────────────────────────────── */
-    @keyframes card-enter {
-        from {
-            opacity: 0;
-            transform: translateY(8px);
-        }
-
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-
-    .tool-card-anim {
-        animation: card-enter 0.25s ease forwards;
-    }
-
-    /* ── Scrollbar styling for chat area ─────────────────────────── */
-    #chatMessages::-webkit-scrollbar {
-        width: 4px;
-    }
-
-    #chatMessages::-webkit-scrollbar-thumb {
-        background: #d1d5db;
-        border-radius: 2px;
-    }
-
-    .dark #chatMessages::-webkit-scrollbar-thumb {
-        background: #4b5563;
-    }
-
-    /* ── Quick-prompt chips ──────────────────────────────────────── */
-    .quick-chip {
-        cursor: pointer;
-        transition: all .15s;
-    }
-
-    .quick-chip:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 2px 8px rgba(59, 130, 246, .3);
-    }
-</style>
 {% endblock %}
 
 {% block content %}
-<div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+<section class="page-head">
+  <div class="container">
+    <h1>Assistant</h1>
+    <p class="page-head__note">
+      Describe the job. It answers with one tool, or the ordered steps a job needs. 50 asks a day, 10 a minute.
+    </p>
+  </div>
+</section>
 
-    {# ── Page header ─────────────────────────────────────────────────────── #}
-    <div class="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-3">
-                    <div
-                        class="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center shadow-md">
-                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                        </svg>
-                    </div>
-                    <div>
-                        <h1 class="text-xl font-bold text-gray-900 dark:text-white leading-tight">AI Tool Finder</h1>
-                        <p class="text-xs text-gray-500 dark:text-gray-400">Powered by RAG · 50 requests / day</p>
-                    </div>
-                </div>
-                <button id="clearChatBtn"
-                    class="flex items-center gap-1 text-xs text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors px-2 py-1 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20"
-                    title="Clear conversation">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M1 7h22M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2" />
-                    </svg>
-                    Clear
-                </button>
-            </div>
-        </div>
+<section class="section section--plain">
+  <div class="container">
+    <div id="fallbackBanner" class="notice" role="status" hidden>
+      The assistant is temporarily unavailable, so these are catalogue matches rather than an answer.
     </div>
 
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col lg:flex-row gap-6">
-
-        {# ── Main chat column ──────────────────────────────────────────────── #}
-        <div class="flex-1 flex flex-col min-w-0">
-
-            {# Fallback banner — shown via JS when response.fallback === true #}
-            <div id="fallbackBanner" class="hidden mb-3 flex items-center gap-2 px-4 py-2.5 bg-amber-50 dark:bg-amber-900/20
-               border border-amber-200 dark:border-amber-700 rounded-xl text-sm text-amber-800 dark:text-amber-200">
-                <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                </svg>
-                <span><strong>AI assistant temporarily unavailable.</strong> Showing local database results
-                    instead.</span>
+    <div class="agent">
+      <div class="agent__window">
+        <div id="chatMessages" class="agent__messages" aria-live="polite" aria-relevant="additions">
+          <div class="msg" id="welcomeMsg">
+            <div class="msg__avatar" aria-hidden="true">AI</div>
+            <div class="msg__body">
+              <p><strong>What do you need to get done?</strong></p>
+              <p>
+                Describe the task, not the product. “Edit a podcast recording”, “turn a script into a narrated
+                video”, “write a cover letter for an internship”. If one tool cannot finish it, ask for the steps
+                instead.
+              </p>
             </div>
+          </div>
+        </div>
 
-            {# Chat window #}
-            <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700
-                  shadow-sm flex flex-col" style="height: 62vh; min-height: 400px;">
+        <div class="agent__composer">
+          <label class="sr-only" for="messageInput">Ask the assistant</label>
+          <textarea id="messageInput" class="field agent__input" rows="1"
+            placeholder="Describe the job… (Shift+Enter for a new line)"></textarea>
+          <button id="sendButton" class="btn btn-primary agent__send" type="button">Send</button>
+        </div>
+      </div>
 
-                {# Message area #}
-                <div id="chatMessages" class="flex-1 overflow-y-auto px-4 py-5 space-y-5">
+      <aside class="agent__side">
+        <div class="panel">
+          <div class="panel__head">
+            <h2 class="panel__title">Try one</h2>
+          </div>
+          <div class="agent__chips" id="quickPrompts">
+            {% for chip in [
+              "Best free AI image generators",
+              "AI tools for writing blog posts",
+              "Code assistant for Python",
+              "AI video editing tools",
+              "Free AI chatbots",
+              "Tools for data analysis"
+            ] %}
+            <button type="button" data-prompt="{{ chip }}">{{ chip }}</button>
+            {% endfor %}
+          </div>
+        </div>
 
-                    {# Welcome bubble #}
-                    <div class="flex items-start gap-3" id="welcomeMsg">
-                        <div class="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full
-                        flex items-center justify-center flex-shrink-0 shadow">
-                            <svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                <path d="M10 2a8 8 0 100 16A8 8 0 0010 2zm0 14a6 6 0 110-12 6 6 0 010 12z"
-                                    opacity=".3" />
-                                <path d="M10 4a6 6 0 100 12A6 6 0 0010 4zm1 9H9v-4h2v4zm0-6H9V6h2v1z" />
-                            </svg>
-                        </div>
-                        <div class="bg-blue-50 dark:bg-blue-900/25 rounded-2xl rounded-tl-sm px-4 py-3 max-w-xl
-                        border border-blue-100 dark:border-blue-800/50">
-                            <p class="text-sm text-gray-800 dark:text-gray-200 font-medium mb-1">👋 Hey! I'm your AI
-                                Tool Finder.</p>
-                            <p class="text-sm text-gray-600 dark:text-gray-400">
-                                Tell me what you want to accomplish and I'll recommend the best AI tools.
-                                Try something like <em>"I need to edit videos with AI"</em> or <em>"find me free coding
-                                    assistants"</em>.
-                            </p>
-                        </div>
-                    </div>
+        <div class="panel">
+          <div class="panel__head">
+            <h2 class="panel__title">A better answer</h2>
+          </div>
+          <ul class="rows agent__tips">
+            <li class="row secondary">Name a budget — free or paid</li>
+            <li class="row secondary">Say your skill level</li>
+            <li class="row secondary">Mention integrations you need</li>
+            <li class="row secondary">Follow up to narrow the result</li>
+          </ul>
+        </div>
 
-                </div>{# /chatMessages #}
-
-                {# Input area #}
-                <div class="border-t border-gray-100 dark:border-gray-700 px-4 py-3">
-                    <div class="flex items-end gap-2">
-                        <div class="flex-1 relative">
-                            <textarea id="messageInput" placeholder="Ask me anything… (Shift+Enter for new line)"
-                                rows="1" class="w-full px-4 py-3 pr-10 text-sm bg-gray-50 dark:bg-gray-700 border border-gray-200
-                       dark:border-gray-600 rounded-xl resize-none focus:outline-none focus:ring-2
-                       focus:ring-blue-500 focus:border-transparent text-gray-900 dark:text-white
-                       placeholder-gray-400 dark:placeholder-gray-500 transition-all"
-                                style="max-height:120px;"></textarea>
-                            <span
-                                class="absolute right-3 bottom-3 text-xs text-gray-300 dark:text-gray-600 select-none pointer-events-none"
-                                id="charCount">0</span>
-                        </div>
-                        <button id="sendButton" class="flex-shrink-0 w-11 h-11 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed
-                     text-white rounded-xl flex items-center justify-center transition-colors shadow"
-                            title="Send (Enter)">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-
-            </div>{# /chat window #}
-        </div>{# /main column #}
-
-        {# ── Sidebar ───────────────────────────────────────────────────────── #}
-        <div class="lg:w-64 flex-shrink-0 space-y-4">
-
-            {# Quick prompts #}
-            <div class="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-4">
-                <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Quick
-                    prompts</h3>
-                <div class="space-y-2" id="quickPrompts">
-                    {% set chips = [
-                    "Best free AI image generators",
-                    "AI tools for writing blog posts",
-                    "Code assistant for Python",
-                    "AI video editing tools",
-                    "Free AI chatbots",
-                    "Tools for data analysis"
-                    ] %}
-                    {% for chip in chips %}
-                    <button class="quick-chip w-full text-left text-xs px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-700
-                   text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-600
-                   hover:border-blue-400 hover:text-blue-700 dark:hover:text-blue-400" data-prompt="{{ chip }}">
-                        {{ chip }}
-                    </button>
-                    {% endfor %}
-                </div>
-            </div>
-
-            {# Tips card #}
-            <div class="bg-gradient-to-br from-blue-50 to-purple-50 dark:from-blue-900/20 dark:to-purple-900/20
-                  rounded-2xl border border-blue-100 dark:border-blue-800/50 p-4">
-                <h3 class="text-xs font-semibold text-blue-700 dark:text-blue-300 uppercase tracking-wider mb-2">💡 Tips
-                </h3>
-                <ul class="text-xs text-gray-600 dark:text-gray-400 space-y-1.5 list-none">
-                    <li>• Mention your <strong>budget</strong> (free, paid)</li>
-                    <li>• State your <strong>skill level</strong></li>
-                    <li>• Ask about <strong>integrations</strong></li>
-                    <li>• Follow up to <strong>refine</strong> results</li>
-                </ul>
-            </div>
-
-        </div>{# /sidebar #}
-
-    </div>{# /layout #}
-</div>{# /page #}
+        <div class="panel">
+          <div class="panel__head">
+            <h2 class="panel__title">Session</h2>
+            <button id="clearChatBtn" class="link-more" type="button">Start over</button>
+          </div>
+          <div class="agent__tips">
+            <p class="field-hint">Conversation stays in this browser tab until you start over.</p>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    (function () {
-        'use strict';
+(function () {
+  'use strict';
 
-        // ── State ─────────────────────────────────────────────────────────────────
-        const SESSION_KEY = 'rag_session_id';
-        let sessionId = localStorage.getItem(SESSION_KEY) || `s_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-        localStorage.setItem(SESSION_KEY, sessionId);
+  const SESSION_KEY = 'rag_session_id';
+  let sessionId = localStorage.getItem(SESSION_KEY) || `s_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  localStorage.setItem(SESSION_KEY, sessionId);
 
-        /** @type {Array<{role: 'user'|'assistant', content: string}>} */
-        let chatHistory = [];
-        let isLoading = false;
+  let chatHistory = [];
+  let isLoading = false;
 
-        // ── DOM refs ──────────────────────────────────────────────────────────────
-        const chatMessages = document.getElementById('chatMessages');
-        const messageInput = document.getElementById('messageInput');
-        const sendButton = document.getElementById('sendButton');
-        const fallbackBanner = document.getElementById('fallbackBanner');
-        const clearChatBtn = document.getElementById('clearChatBtn');
-        const charCount = document.getElementById('charCount');
+  const chatMessages = document.getElementById('chatMessages');
+  const messageInput = document.getElementById('messageInput');
+  const sendButton = document.getElementById('sendButton');
+  const fallbackBanner = document.getElementById('fallbackBanner');
+  const clearChatBtn = document.getElementById('clearChatBtn');
 
-        // ── Configure marked.js ───────────────────────────────────────────────────
-        if (typeof marked !== 'undefined') {
-            marked.setOptions({
-                breaks: true,      // \n → <br>
-                gfm: true,
-                mangle: false,
-                headerIds: false,
-            });
-        }
+  if (typeof marked !== 'undefined') {
+    marked.setOptions({ breaks: true, gfm: true, mangle: false, headerIds: false });
+  }
 
-        function renderMarkdown(text) {
-            if (typeof marked === 'undefined') return escapeHtml(text).replace(/\n/g, '<br>');
-            return marked.parse(text || '');
-        }
+  function renderMarkdown(text) {
+    if (typeof marked === 'undefined') return escapeHtml(text).replace(/\n/g, '<br>');
+    return marked.parse(text || '');
+  }
 
-        // ── Helpers ───────────────────────────────────────────────────────────────
-        function escapeHtml(str) {
-            const d = document.createElement('div');
-            d.textContent = str;
-            return d.innerHTML;
-        }
+  function escapeHtml(str) {
+    const d = document.createElement('div');
+    d.textContent = str == null ? '' : String(str);
+    return d.innerHTML;
+  }
 
-        function scrollToBottom() {
-            chatMessages.scrollTop = chatMessages.scrollHeight;
-        }
+  function scrollToBottom() {
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
 
-        function setLoading(loading) {
-            isLoading = loading;
-            sendButton.disabled = loading;
-            messageInput.disabled = loading;
-            sendButton.setAttribute('aria-busy', loading ? 'true' : 'false');
-        }
+  function setLoading(loading) {
+    isLoading = loading;
+    sendButton.disabled = loading;
+    messageInput.disabled = loading;
+    sendButton.setAttribute('aria-busy', loading ? 'true' : 'false');
+  }
 
-        // ── Pricing badge colour ──────────────────────────────────────────────────
-        const PRICING_CLASSES = {
-            'free': 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
-            'freemium': 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
-            'paid': 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
-            'open source': 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
-            'open_source': 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
-        };
-        function pricingClass(pricing) {
-            return PRICING_CLASSES[(pricing || '').toLowerCase()] ||
-                'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300';
-        }
+  function pricingChip(pricing) {
+    const value = (pricing || '').toLowerCase();
+    const map = { 'free': 'chip chip-free', 'freemium': 'chip chip-freemium', 'paid': 'chip chip-paid' };
+    return `<span class="${map[value] || 'chip'}">${escapeHtml(pricing || 'Unknown')}</span>`;
+  }
 
-        // ── Render a single tool card ─────────────────────────────────────────────
-        function buildToolCard(tool, index) {
-            const domain = (() => {
-                try { return new URL(tool.website || '').hostname.replace(/^www\./, ''); }
-                catch { return null; }
-            })();
-            const faviconSrc = domain
-                ? `/api/logo?d=${encodeURIComponent(domain)}&s=32`
-                : null;
-            const logoHTML = faviconSrc
-                ? `<img src="${faviconSrc}" alt="" class="w-7 h-7 object-contain rounded" width="28" height="28"
-             onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
-         <span class="text-2xl hidden">${escapeHtml(tool.logo || '🔧')}</span>`
-                : `<span class="text-2xl">${escapeHtml(tool.logo || '🔧')}</span>`;
-
-            const desc = escapeHtml((tool.description || '').slice(0, 120)) + (tool.description?.length > 120 ? '…' : '');
-
-            const visitBtn = tool.website
-                ? `<a href="${escapeHtml(tool.website)}" target="_blank" rel="noopener noreferrer"
-            class="flex-shrink-0 text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-medium
-                   rounded-lg transition-colors">
-           Visit ↗
-         </a>`
-                : '';
-
-            return `
-      <div class="tool-card-anim flex items-start gap-3 p-3 rounded-xl border border-gray-100
-                  dark:border-gray-700 bg-gray-50 dark:bg-gray-700/50 hover:border-blue-200
-                  dark:hover:border-blue-700 transition-colors"
-           style="animation-delay:${index * 60}ms">
-        <div class="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-lg
-                    bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 shadow-sm">
-          ${logoHTML}
-        </div>
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-sm font-semibold text-gray-900 dark:text-white truncate">
-              ${escapeHtml(tool.name || 'Unnamed Tool')}
-            </span>
-            <span class="text-xs px-2 py-0.5 rounded-full font-medium ${pricingClass(tool.pricing)}">
-              ${escapeHtml(tool.pricing || 'Unknown')}
-            </span>
-          </div>
-          ${desc ? `<p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-relaxed">${desc}</p>` : ''}
-        </div>
-        ${visitBtn}
-      </div>`;
-        }
-
-        // ── Render sources citation line ──────────────────────────────────────────
-        function buildSources(sources) {
-            if (!sources || !sources.length) return '';
-            return `<div class="mt-2 pt-2 border-t border-gray-200/60 dark:border-gray-600/40">
-      <p class="text-xs text-gray-400 dark:text-gray-500 flex items-center gap-1">
-        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-            d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20A10 10 0 0012 2z"/>
-        </svg>
-        Sources: ${sources.map(s => `<em>${escapeHtml(s)}</em>`).join(', ')}
-      </p>
-    </div>`;
-        }
-
-        // ── AI bubble ─────────────────────────────────────────────────────────────
-        function appendAssistantBubble(data) {
-            const { answer = '', tool_cards = [], sources = [], fallback = false } = data;
-
-            // Show / persist fallback banner
-            if (fallback) {
-                fallbackBanner.classList.remove('hidden');
-            }
-
-            const toolsHTML = tool_cards.length
-                ? `<div class="mt-3 space-y-2">
-           <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Recommended tools</p>
-           ${tool_cards.map((t, i) => buildToolCard(t, i)).join('')}
-         </div>`
-                : '';
-
-            const sourcesHTML = buildSources(sources);
-
-            const bubble = document.createElement('div');
-            bubble.className = 'flex items-start gap-3';
-            bubble.innerHTML = `
-      <div class="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full
-                  flex items-center justify-center flex-shrink-0 shadow">
-        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-            d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
-        </svg>
-      </div>
-      <div class="flex-1 min-w-0 bg-blue-50 dark:bg-blue-900/25 border border-blue-100
-                  dark:border-blue-800/50 rounded-2xl rounded-tl-sm px-4 py-3 max-w-2xl">
-        <div class="prose-bubble text-sm text-gray-800 dark:text-gray-200">${renderMarkdown(answer)}</div>
-        ${toolsHTML}
-        ${sourcesHTML}
-      </div>`;
-
-            chatMessages.appendChild(bubble);
-            scrollToBottom();
-        }
-
-        // ── User bubble ───────────────────────────────────────────────────────────
-        function appendUserBubble(text) {
-            const bubble = document.createElement('div');
-            bubble.className = 'flex items-end justify-end gap-2';
-            bubble.innerHTML = `
-      <div class="max-w-sm bg-blue-600 dark:bg-blue-500 text-white rounded-2xl rounded-br-sm
-                  px-4 py-3 text-sm shadow">
-        ${escapeHtml(text).replace(/\n/g, '<br>')}
-      </div>
-      <div class="w-7 h-7 bg-gray-300 dark:bg-gray-600 rounded-full flex-shrink-0
-                  flex items-center justify-center text-xs">
-        👤
-      </div>`;
-            chatMessages.appendChild(bubble);
-            scrollToBottom();
-        }
-
-        // ── Error bubble ──────────────────────────────────────────────────────────
-        function appendErrorBubble(msg) {
-            const bubble = document.createElement('div');
-            bubble.className = 'flex items-start gap-3';
-            bubble.innerHTML = `
-      <div class="w-8 h-8 bg-red-500 rounded-full flex items-center justify-center flex-shrink-0">
-        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-            d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-        </svg>
-      </div>
-      <div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/50
-                  rounded-2xl rounded-tl-sm px-4 py-3 max-w-sm">
-        <p class="text-sm text-red-700 dark:text-red-300">${escapeHtml(msg)}</p>
-      </div>`;
-            chatMessages.appendChild(bubble);
-            scrollToBottom();
-        }
-
-        // ── Typing indicator ──────────────────────────────────────────────────────
-        function showTyping() {
-            const el = document.createElement('div');
-            el.id = 'typingIndicator';
-            el.className = 'flex items-start gap-3';
-            el.innerHTML = `
-      <div class="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full
-                  flex items-center justify-center flex-shrink-0 shadow">
-        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-            d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
-        </svg>
-      </div>
-      <div class="bg-blue-50 dark:bg-blue-900/25 border border-blue-100 dark:border-blue-800/50
-                  rounded-2xl rounded-tl-sm px-4 py-3">
-        <div class="flex gap-1 items-center h-4">
-          <div class="typing-dot w-2 h-2 bg-blue-400 dark:bg-blue-300 rounded-full"></div>
-          <div class="typing-dot w-2 h-2 bg-blue-400 dark:bg-blue-300 rounded-full"></div>
-          <div class="typing-dot w-2 h-2 bg-blue-400 dark:bg-blue-300 rounded-full"></div>
-        </div>
-      </div>`;
-            chatMessages.appendChild(el);
-            scrollToBottom();
-        }
-
-        function hideTyping() {
-            document.getElementById('typingIndicator')?.remove();
-        }
-
-        // ── Core: send message ────────────────────────────────────────────────────
-        async function sendMessage() {
-            const message = messageInput.value.trim();
-            if (!message || isLoading) return;
-
-            // Reset fallback banner on new message (will re-show if fallback returned)
-            fallbackBanner.classList.add('hidden');
-
-            // UI
-            appendUserBubble(message);
-            messageInput.value = '';
-            messageInput.style.height = 'auto';
-            charCount.textContent = '0';
-            setLoading(true);
-            showTyping();
-
-            // Build payload
-            const payload = {
-                message,
-                session_id: sessionId,
-                chat_history: chatHistory.slice(-10),   // last 10 turns
-            };
-
-            try {
-                const res = await fetch('/api/agent/chat', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload),
-                });
-
-                hideTyping();
-
-                // ── Rate limit ──────────────────────────────────────────────────────
-                if (res.status === 429) {
-                    const errData = await res.json().catch(() => ({}));
-                    appendErrorBubble(errData.message || 'Daily request limit reached. Try again tomorrow.');
-                    return;
-                }
-
-                // ── Server error ────────────────────────────────────────────────────
-                if (!res.ok) {
-                    const errData = await res.json().catch(() => ({}));
-                    appendErrorBubble(errData.message || `Server error (${res.status}). Please try again.`);
-                    return;
-                }
-
-                const data = await res.json();
-
-                if (!data.success) {
-                    appendErrorBubble(data.message || 'The assistant encountered an error. Please try again.');
-                    return;
-                }
-
-                // ── Success ─────────────────────────────────────────────────────────
-                appendAssistantBubble(data);
-
-                // Persist both turns in chat history
-                chatHistory.push({ role: 'user', content: message });
-                chatHistory.push({ role: 'assistant', content: data.answer || '' });
-
-                // Cap history at 20 entries (10 exchanges)
-                if (chatHistory.length > 20) chatHistory = chatHistory.slice(-20);
-
-            } catch (err) {
-                hideTyping();
-                console.error('[agent-chat] Fetch error:', err);
-                appendErrorBubble('Connection error. Please check your internet and try again.');
-            } finally {
-                setLoading(false);
-                messageInput.focus();
-            }
-        }
-
-        // ── Clear conversation ────────────────────────────────────────────────────
-        function clearChat() {
-            chatHistory = [];
-            fallbackBanner.classList.add('hidden');
-            // Remove all bubbles except welcome message
-            const nodes = Array.from(chatMessages.children);
-            nodes.forEach(n => { if (n.id !== 'welcomeMsg') n.remove(); });
-        }
-
-        // ── Auto-resize textarea ──────────────────────────────────────────────────
-        function autoResize(ta) {
-            ta.style.height = 'auto';
-            ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
-        }
-
-        // ── Event listeners ───────────────────────────────────────────────────────
-        sendButton.addEventListener('click', sendMessage);
-
-        messageInput.addEventListener('input', function () {
-            autoResize(this);
-            charCount.textContent = this.value.length;
-        });
-
-        messageInput.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                sendMessage();
-            }
-        });
-
-        clearChatBtn.addEventListener('click', clearChat);
-
-        // Quick prompt chips
-        document.getElementById('quickPrompts').addEventListener('click', function (e) {
-            const chip = e.target.closest('[data-prompt]');
-            if (!chip) return;
-            messageInput.value = chip.dataset.prompt;
-            autoResize(messageInput);
-            charCount.textContent = messageInput.value.length;
-            messageInput.focus();
-            sendMessage();
-        });
-
-        // Initial focus
-        messageInput.focus();
-
+  function buildToolCard(tool) {
+    const domain = (() => {
+      try { return new URL(tool.website || '').hostname.replace(/^www\./, ''); } catch (e) { return null; }
     })();
+    const logo = domain
+      ? `<img class="reco__logo" src="https://www.google.com/s2/favicons?sz=64&domain=${domain}" alt="" width="26" height="26" loading="lazy">`
+      : '';
+    const desc = tool.description
+      ? escapeHtml(tool.description.slice(0, 120)) + (tool.description.length > 120 ? '…' : '')
+      : '';
+    const visit = tool.website
+      ? `<a class="btn btn-ghost btn-sm reco__visit" href="${escapeHtml(tool.website)}" target="_blank" rel="noopener noreferrer">Visit</a>`
+      : '';
+
+    return `<div class="reco">
+      ${logo}
+      <div class="reco__body">
+        <div class="reco__name">${escapeHtml(tool.name || 'Unnamed tool')} ${pricingChip(tool.pricing)}</div>
+        ${desc ? `<p class="reco__desc">${desc}</p>` : ''}
+      </div>
+      ${visit}
+    </div>`;
+  }
+
+  function buildSources(sources) {
+    if (!sources || !sources.length) return '';
+    return `<p class="msg__sources">Sources: ${sources.map(function (s) { return '<em>' + escapeHtml(s) + '</em>'; }).join(', ')}</p>`;
+  }
+
+  function appendAssistantBubble(data) {
+    const answer = data.answer || '';
+    const tools = data.tool_cards || [];
+    const sources = data.sources || [];
+
+    if (data.fallback) fallbackBanner.hidden = false;
+
+    const toolsHTML = tools.length
+      ? `<div style="margin-top: 12px;"><p class="field-hint" style="margin-bottom:6px;">Recommended tools</p>${tools.map(buildToolCard).join('')}</div>`
+      : '';
+
+    const el = document.createElement('div');
+    el.className = 'msg';
+    el.innerHTML = `<div class="msg__avatar" aria-hidden="true">AI</div>
+      <div class="msg__body">
+        <div class="prose-bubble">${renderMarkdown(answer)}</div>
+        ${toolsHTML}
+        ${buildSources(sources)}
+      </div>`;
+    chatMessages.appendChild(el);
+    scrollToBottom();
+  }
+
+  function appendUserBubble(text) {
+    const el = document.createElement('div');
+    el.className = 'msg msg--user';
+    el.innerHTML = `<div class="msg__body">${escapeHtml(text).replace(/\n/g, '<br>')}</div>`;
+    chatMessages.appendChild(el);
+    scrollToBottom();
+  }
+
+  function appendErrorBubble(message) {
+    const el = document.createElement('div');
+    el.className = 'msg';
+    el.innerHTML = `<div class="msg__avatar" aria-hidden="true">!</div>
+      <div class="msg__body msg__body--error">${escapeHtml(message)}</div>`;
+    chatMessages.appendChild(el);
+    scrollToBottom();
+  }
+
+  function showTyping() {
+    const el = document.createElement('div');
+    el.id = 'typingIndicator';
+    el.className = 'msg';
+    el.innerHTML = `<div class="msg__avatar" aria-hidden="true">AI</div>
+      <div class="msg__body"><div class="typing" aria-label="Thinking"><span></span><span></span><span></span></div></div>`;
+    chatMessages.appendChild(el);
+    scrollToBottom();
+  }
+
+  function hideTyping() {
+    const el = document.getElementById('typingIndicator');
+    if (el) el.remove();
+  }
+
+  async function sendMessage() {
+    const message = messageInput.value.trim();
+    if (!message || isLoading) return;
+
+    fallbackBanner.hidden = true;
+    appendUserBubble(message);
+    messageInput.value = '';
+    messageInput.style.height = 'auto';
+    setLoading(true);
+    showTyping();
+
+    try {
+      const res = await fetch('/api/agent/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: message, session_id: sessionId, chat_history: chatHistory.slice(-10) })
+      });
+
+      hideTyping();
+
+      if (res.status === 429) {
+        const errData = await res.json().catch(function () { return {}; });
+        appendErrorBubble(errData.message || 'Daily request limit reached. Try again tomorrow.');
+        return;
+      }
+      if (!res.ok) {
+        const errData = await res.json().catch(function () { return {}; });
+        appendErrorBubble(errData.message || 'Server error (' + res.status + '). Try again.');
+        return;
+      }
+
+      const data = await res.json();
+      if (!data.success) {
+        appendErrorBubble(data.message || 'The assistant could not answer that. Try rephrasing it.');
+        return;
+      }
+
+      appendAssistantBubble(data);
+      chatHistory.push({ role: 'user', content: message });
+      chatHistory.push({ role: 'assistant', content: data.answer || '' });
+      if (chatHistory.length > 20) chatHistory = chatHistory.slice(-20);
+    } catch (err) {
+      hideTyping();
+      appendErrorBubble('Connection error. Check your connection and try again.');
+    } finally {
+      setLoading(false);
+      messageInput.focus();
+    }
+  }
+
+  function clearChat() {
+    chatHistory = [];
+    fallbackBanner.hidden = true;
+    Array.from(chatMessages.children).forEach(function (node) {
+      if (node.id !== 'welcomeMsg') node.remove();
+    });
+  }
+
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  }
+
+  sendButton.addEventListener('click', sendMessage);
+  messageInput.addEventListener('input', function () { autoResize(this); });
+  messageInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+  clearChatBtn.addEventListener('click', clearChat);
+
+  document.getElementById('quickPrompts').addEventListener('click', function (e) {
+    const chip = e.target.closest('[data-prompt]');
+    if (!chip) return;
+    messageInput.value = chip.dataset.prompt;
+    autoResize(messageInput);
+    sendMessage();
+  });
+
+  messageInput.focus();
+})();
 </script>
 {% endblock %}

@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block title %}AI tools directory — ANY SITE HUB{% endblock %}
+
+{% block description %}Browse {{ pagination.total|format_number if pagination else 0 }} AI tools by category, price and
+rating. Compare before you commit to one.{% endblock %}
+
+{% block content %}
+{% from "_macros.html" import tool_logo, price_chip, rating %}
+
+<section class="page-head">
+  <div class="container">
+    <h1>{% if search %}Search results{% else %}AI tools directory{% endif %}</h1>
+    <p class="page-head__note">
+      {% if pagination %}{{ pagination.total|format_number }}{% else %}0{% endif %}
+      {% if search %}tools match “{{ search }}”{% else %}tools{% endif %}, ordered by
+      {% if sort_by == 'rating' %}rating{% elif sort_by == 'name' %}name{% elif sort_by == 'newest' %}when they were
+      added{% elif sort_by == 'relevance' %}relevance{% else %}review count{% endif %}.
+    </p>
+  </div>
+</section>
+
+<section class="section section--plain">
+  <div class="container">
+    <form class="filterbar" method="get" action="{{ url_for('tools') }}">
+      <div class="filterbar__search">
+        <label class="field-label" for="q">Search</label>
+        <input id="q" name="search" class="field" type="search" value="{{ search }}" placeholder="Tool, category or keyword">
+      </div>
+      <div>
+        <label class="field-label" for="category">Category</label>
+        <select id="category" name="category" class="select">
+          <option value="All" {% if selected_category == 'All' %}selected{% endif %}>All categories</option>
+          {% for category in categories %}
+          <option value="{{ category.name }}" {% if selected_category == category.name %}selected{% endif %}>
+            {{ category.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="pricing">Pricing</label>
+        <select id="pricing" name="pricing" class="select">
+          {% for option in ['All', 'Free', 'Freemium', 'Paid'] %}
+          <option value="{{ option }}" {% if selected_pricing == option %}selected{% endif %}>
+            {{ 'Any price' if option == 'All' else option }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="sort">Sort</label>
+        <select id="sort" name="sort" class="select">
+          {% if search %}
+          <option value="relevance" {% if sort_by == 'relevance' %}selected{% endif %}>Relevance</option>
+          {% endif %}
+          <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>Newest</option>
+          {% if has_reviews %}
+          <option value="popularity" {% if sort_by == 'popularity' %}selected{% endif %}>Most reviewed</option>
+          <option value="rating" {% if sort_by == 'rating' %}selected{% endif %}>Highest rated</option>
+          {% endif %}
+          <option value="name" {% if sort_by == 'name' %}selected{% endif %}>A to Z</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" type="submit">Apply</button>
+    </form>
+
+    {% if tools %}
+    <ol class="entry-list">
+      {% for tool in tools %}
+      <li class="entry entry--row">
+        <span class="entry__no" aria-hidden="true">#{{ "%04d"|format(tool.id) }}</span>
+        {{ tool_logo(tool, 28) }}
+        <span class="entry__body">
+          <a class="entry__name entry__link" href="{{ url_for('tool_detail', tool_id=tool.id) }}">{{ tool.name }}</a>
+          <span class="entry__desc">{{ tool.short_description or tool.category }}</span>
+        </span>
+        <span class="entry__meta">
+          {{ price_chip(tool.pricing) }}
+          {{ rating(tool.rating, tool.review_count) }}
+        </span>
+        {% if current_user.is_authenticated %}
+        <button type="button" class="icon-btn entry__save bookmark-btn" data-tool-id="{{ tool.id }}"
+          aria-pressed="{{ 'true' if tool.id in saved_tool_ids else 'false' }}"
+          aria-label="Save {{ tool.name }}" title="Save">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 4.5h12v15l-6-4-6 4z"/>
+          </svg>
+        </button>
+        {% else %}
+        <a class="icon-btn entry__save" href="{{ url_for('login', next=request.full_path) }}"
+          aria-label="Log in to save {{ tool.name }}" title="Log in to save">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 4.5h12v15l-6-4-6 4z"/>
+          </svg>
+        </a>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+
+    {% if pagination and pagination.pages > 1 %}
+    <nav class="pagination" aria-label="Pagination">
+      {% if pagination.has_prev %}
+      <a href="{{ url_for('tools', page=pagination.prev_num, search=search, category=selected_category, pricing=selected_pricing, sort=sort_by) }}">Previous</a>
+      {% else %}
+      <span class="disabled">Previous</span>
+      {% endif %}
+
+      {% for p in pagination.iter_pages(left_edge=1, left_current=1, right_current=1, right_edge=1) %}
+        {% if p %}
+          {% if p == pagination.page %}
+          <span aria-current="page">{{ p }}</span>
+          {% else %}
+          <a href="{{ url_for('tools', page=p, search=search, category=selected_category, pricing=selected_pricing, sort=sort_by) }}">{{ p }}</a>
+          {% endif %}
+        {% else %}
+        <span class="disabled">…</span>
+        {% endif %}
+      {% endfor %}
+
+      {% if pagination.has_next %}
+      <a href="{{ url_for('tools', page=pagination.next_num, search=search, category=selected_category, pricing=selected_pricing, sort=sort_by) }}">Next</a>
+      {% else %}
+      <span class="disabled">Next</span>
+      {% endif %}
+    </nav>
+    {% endif %}
+
+    {% else %}
+    <div class="empty">
+      <p class="empty__title">Nothing matches those filters.</p>
+      <p class="empty__text">Try a broader search, or clear the category and price filters.</p>
+      <a class="btn btn-quiet" href="{{ url_for('tools') }}">Clear filters</a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll('.bookmark-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const toolId = btn.dataset.toolId;
+      const pressed = btn.getAttribute('aria-pressed') === 'true';
+      fetch(`/api/bookmark/tool/${toolId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+        .then((response) => {
+          if (response.status === 401) {
+            window.location.href = "{{ url_for('login', next=request.full_path) }}";
+            return null;
+          }
+          return response.json();
+        })
+        .then((data) => {
+          if (!data) return;
+          if (data.success) {
+            btn.setAttribute('aria-pressed', String(!pressed));
+            btn.title = !pressed ? 'Saved' : 'Save';
+          }
+        })
+        .catch(() => {});
+    });
+  });
+</script>
+{% endblock %}

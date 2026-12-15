@@ -1,0 +1,28 @@
+{% macro tool_logo(tool, size=28) -%}
+  {%- set raw = tool.logo or '' -%}
+  {%- if raw.startswith('http') and 'futuretools.io' not in raw -%}
+  <img class="entry__logo" src="{{ raw }}" alt="" width="{{ size }}" height="{{ size }}" loading="lazy" decoding="async"
+    onerror="this.onerror=null;this.src='{{ tool_logo_url(tool.website, 64) }}'">
+  {%- else -%}
+  <img class="entry__logo" src="{{ tool_logo_url(tool.website, 64) }}"
+    alt="" width="{{ size }}" height="{{ size }}" loading="lazy" decoding="async"
+    onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/tool-placeholder.svg') }}'">
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro price_chip(pricing) -%}
+  {%- if pricing == 'Free' -%}
+  <span class="chip chip-dot chip-free">Free</span>
+  {%- elif pricing == 'Freemium' -%}
+  <span class="chip chip-dot chip-freemium">Freemium</span>
+  {%- elif pricing == 'Paid' -%}
+  <span class="chip chip-dot chip-paid">Paid</span>
+  {%- else -%}
+  <span class="chip chip-dot">{{ pricing or 'Unknown' }}</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{# No reviews yet: show nothing rather than a dash or a repeated "New" on 4,180 rows. #}
+{% macro rating(value, count) -%}
+  {%- if count -%}<span class="entry__rating">{{ "%.1f"|format(value) }}</span>{%- endif -%}
+{%- endmacro %}

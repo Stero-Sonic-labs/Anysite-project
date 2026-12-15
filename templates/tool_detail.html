@@ -1,541 +1,295 @@
 {% extends "base.html" %}
+{% from "_macros.html" import tool_logo, price_chip %}
 
-{% block title %}{{ tool.name }} - {{ tool.short_description }} | {{ SITE_NAME }}{% endblock %}
+{% block title %}{{ tool.name }} — {{ tool.category }} AI tool | ANY SITE HUB{% endblock %}
 
-{% block description %}{{ tool.short_description }}. {{ tool.description[:150] }}... Rating: {{ "%.1f"|format(tool.rating) }}/5 with {{ tool.review_count }} reviews. {{ tool.pricing }} pricing.{% endblock %}
+{% block description %}{{ (tool.short_description or tool.description or tool.name)[:160] }}{% endblock %}
 
-{% block keywords %}{{ tool.name }}, {{ tool.category }}, AI tools, {{ tool.tags|from_json|join(', ') }}, {{ tool.pricing }}, productivity tools{% endblock %}
+{% block keywords %}{{ tool.name }}, {{ tool.category }}, AI tools, {{ tool.pricing }}{% endblock %}
 
 {% block structured_data %}
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
-  "name": "{{ tool.name }}",
-  "description": "{{ tool.description }}",
+  "name": {{ tool.name|tojson }},
+  "description": {{ (tool.short_description or tool.description or '')|tojson }},
   "url": "{{ url_for('tool_detail', tool_id=tool.id, _external=True) }}",
-  "applicationCategory": "{{ tool.category }}",
+  "applicationCategory": {{ tool.category|tojson }},
   "operatingSystem": "Web",
-  "offers": {
-    "@type": "Offer",
-    "price": "{{ tool.pricing }}",
-    "priceCurrency": "USD"
-  },
+  "offers": { "@type": "Offer", "price": {{ tool.pricing|tojson }}, "priceCurrency": "USD" }
+  {%- if tool.review_count %},
   "aggregateRating": {
     "@type": "AggregateRating",
-    "ratingValue": "{{ tool.rating }}",
-    "ratingCount": "{{ tool.review_count }}",
-    "bestRating": "5",
-    "worstRating": "1"
-  },
-  "author": {
-    "@type": "Organization",
-    "name": "{{ tool.name }}"
-  },
-  "publisher": {
-    "@type": "Organization",
-    "name": "{{ SITE_NAME }}",
-    "url": "{{ request.url_root }}"
-  },
-  "datePublished": "2024-01-01",
-  "dateModified": "{{ tool.created_at.strftime('%Y-%m-%d') if tool.created_at else '2024-01-01' }}",
-  "keywords": "{{ tool.tags|from_json|join(', ') }}",
-  "featureList": {{ tool.features|from_json|tojson }}
+    "ratingValue": "{{ '%.1f'|format(tool.rating) }}",
+    "ratingCount": {{ tool.review_count }}
+  }
+  {%- endif %}
 }
 </script>
 {% endblock %}
 
 {% block content %}
-<!-- Tool Detail Header -->
-<section class="bg-gradient-to-br from-blue-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 py-12">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <!-- Breadcrumb -->
-        <nav class="flex mb-8" aria-label="Breadcrumb">
-            <ol class="inline-flex items-center space-x-1 md:space-x-3">
-                <li class="inline-flex items-center">
-                    <a href="{{ url_for('home') }}" class="inline-flex items-center text-sm font-medium text-gray-700 hover:text-blue-600 dark:text-gray-400 dark:hover:text-white">
-                        <svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                            <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"></path>
-                        </svg>
-                        Home
-                    </a>
-                </li>
-                <li>
-                    <div class="flex items-center">
-                        <svg class="w-6 h-6 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
-                            <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path>
-                        </svg>
-                        <a href="{{ url_for('categories') }}" class="ml-1 text-sm font-medium text-gray-700 hover:text-blue-600 md:ml-2 dark:text-gray-400 dark:hover:text-white">Tools</a>
-                    </div>
-                </li>
-                <li aria-current="page">
-                    <div class="flex items-center">
-                        <svg class="w-6 h-6 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
-                            <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path>
-                        </svg>
-                        <span class="ml-1 text-sm font-medium text-gray-500 md:ml-2 dark:text-gray-400">{{ tool.name }}</span>
-                    </div>
-                </li>
-            </ol>
-        </nav>
+<div class="container">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a href="{{ url_for('home') }}">Home</a>
+    <span aria-hidden="true">/</span>
+    <a href="{{ url_for('categories') }}">Categories</a>
+    <span aria-hidden="true">/</span>
+    {% if tool.category %}
+    <a href="{{ url_for('tools', category=tool.category) }}">{{ tool.category }}</a>
+    <span aria-hidden="true">/</span>
+    {% endif %}
+    <span aria-current="page">{{ tool.name }}</span>
+  </nav>
 
-        <!-- Tool Header -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <!-- Tool Info -->
-            <div class="lg:col-span-2">
-                <div class="flex items-start space-x-4">
-                    <div>
-                        <img src="{{ tool_logo(tool.website, 64) }}"
-                             onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/tool-placeholder.svg') }}'"
-                             alt="{{ tool.name }} logo" class="w-12 h-12 object-contain" loading="lazy" decoding="async">
-                    </div>
-                    <div class="flex-1">
-                        <h1 class="text-4xl font-bold text-gray-900 dark:text-white mb-2">{{ tool.name }}</h1>
-                        <p class="text-xl text-gray-600 dark:text-gray-300 mb-4">{{ tool.short_description }}</p>
-                        
-                        <!-- Rating and Reviews -->
-                        <div class="flex items-center space-x-4 mb-4">
-                            <div class="flex items-center space-x-2">
-                                <div class="flex items-center">
-                                    {% for i in range(5) %}
-                                        {% if i < tool.rating|int %}
-                                            <svg class="w-5 h-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
-                                                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path>
-                                            </svg>
-                                        {% else %}
-                                            <svg class="w-5 h-5 text-gray-300" fill="currentColor" viewBox="0 0 20 20">
-                                                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path>
-                                            </svg>
-                                        {% endif %}
-                                    {% endfor %}
-                                </div>
-                                <span id="avgRatingHeader" class="text-lg font-semibold text-gray-900 dark:text-white">{{ "%.1f"|format(tool.rating) }}</span>
-                            </div>
-                            <span id="reviewCountHeader" class="text-gray-500 dark:text-gray-400">({{ tool.review_count|format_number }} reviews)</span>
-                            <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium 
-                                {% if tool.pricing == 'Free' %}text-green-800 bg-green-100 dark:bg-green-900/20 dark:text-green-200
-                                {% elif tool.pricing == 'Freemium' %}text-blue-800 bg-blue-100 dark:bg-blue-900/20 dark:text-blue-200
-                                {% else %}text-purple-800 bg-purple-100 dark:bg-purple-900/20 dark:text-purple-200{% endif %}">
-                                {{ tool.pricing }}
-                            </span>
-                        </div>
-
-                        <!-- Tags -->
-                        <div class="flex flex-wrap gap-2 mb-6">
-                            {% for tag in tool.tags|from_json %}
-                                <span class="px-3 py-1 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-sm rounded-full">{{ tag }}</span>
-                            {% endfor %}
-                        </div>
-
-                        <!-- Action Buttons -->
-                        <div class="flex flex-wrap gap-4">
-                            <a href="{{ tool.website }}" target="_blank" rel="noopener noreferrer" 
-                               class="inline-flex items-center px-6 py-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors">
-                                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
-                                </svg>
-                                Visit Website
-                            </a>
-                            <button id="bookmarkBtn" data-tool-id="{{ tool.id }}" 
-                                    class="inline-flex items-center px-6 py-3 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                                    style="display: none;"
-                                    >
-                                <!-- This button is now hidden and replaced by the ui-bookmark below, but we keep it for JS to find -->
-                            </button>
-                            <label class="ui-bookmark" id="bookmarkLabel" data-tool-id="{{ tool.id }}" title="Bookmark this tool">
-                                <input type="checkbox" id="bookmarkCheckbox" />
-                                <div class="bookmark">
-                                    <svg viewBox="0 0 32 32"><g><path d="M27 4v27a1 1 0 0 1-1.625.781L16 24.281l-9.375 7.5A1 1 0 0 1 5 31V4a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4z" /></g></svg>
-                                </div>
-                            </label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Tool Stats -->
-            <div class="lg:col-span-1">
-                <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6">
-                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Tool Stats</h3>
-                    <div class="space-y-4">
-                        <div class="flex justify-between">
-                            <span class="text-gray-600 dark:text-gray-400">Category</span>
-                            <span class="font-medium text-gray-900 dark:text-white">{{ tool.category }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-gray-600 dark:text-gray-400">Pricing</span>
-                            <span class="font-medium text-gray-900 dark:text-white">{{ tool.pricing }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-gray-600 dark:text-gray-400">Rating</span>
-                            <span id="avgRatingSidebar" class="font-medium text-gray-900 dark:text-white">{{ "%.1f"|format(tool.rating) }}/5</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-gray-600 dark:text-gray-400">Reviews</span>
-                            <span id="reviewCountSidebar" class="font-medium text-gray-900 dark:text-white">{{ tool.review_count|format_number }}</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
-<!-- Tool Details -->
-<section class="py-12 bg-white dark:bg-gray-900">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <!-- Main Content -->
-            <div class="lg:col-span-2">
-                <!-- Description -->
-                <div class="mb-8">
-                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-4">Description</h2>
-                    <p class="text-gray-600 dark:text-gray-300 leading-relaxed">{{ tool.description }}</p>
-                </div>
-
-                <!-- Features -->
-                {% if tool.features|from_json %}
-                <div class="mb-8">
-                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-4">Key Features</h2>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {% for feature in tool.features|from_json %}
-                        <div class="flex items-center space-x-3">
-                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path>
-                            </svg>
-                            <span class="text-gray-700 dark:text-gray-300">{{ feature }}</span>
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
-                {% endif %}
-
-                <!-- Integrations -->
-                {% if tool.integrations|from_json %}
-                <div class="mb-8">
-                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-4">Integrations</h2>
-                    <div class="flex flex-wrap gap-2">
-                        {% for integration in tool.integrations|from_json %}
-                        <span class="px-3 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 text-sm rounded-full">{{ integration }}</span>
-                        {% endfor %}
-                    </div>
-                </div>
-                {% endif %}
-            </div>
-
-            <!-- Sidebar -->
-            <div class="lg:col-span-1">
-                <!-- Similar Tools -->
-                <div class="bg-gray-50 dark:bg-gray-800 rounded-xl p-6 mb-6">
-                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Similar Tools</h3>
-                    <div class="space-y-3">
-                        {% if similar_tools %}
-                            {% for s in similar_tools %}
-                            <a href="{{ url_for('tool_detail', tool_id=s.id) }}" class="flex items-center space-x-3 p-3 bg-white dark:bg-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors">
-                                <div>
-                                    <img src="{{ tool_logo(s.website, 64) }}"
-                                         onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/tool-placeholder.svg') }}'"
-                                         alt="{{ s.name }} logo" class="w-8 h-8 object-contain" loading="lazy" decoding="async">
-                                </div>
-                                <div class="flex-1 min-w-0">
-                                    <h4 class="font-medium text-gray-900 dark:text-white truncate">{{ s.name }}</h4>
-                                    <p class="text-sm text-gray-500 dark:text-gray-400 truncate">{{ s.category }} • {{ '%.1f'|format(s.rating or 0) }}/5</p>
-                                </div>
-                            </a>
-                            {% endfor %}
-                        {% else %}
-                            <div class="text-sm text-gray-500 dark:text-gray-400">No similar tools found.</div>
-                        {% endif %}
-                    </div>
-                </div>
-
-                <!-- Related Prompts -->
-                <div class="bg-gray-50 dark:bg-gray-800 rounded-xl p-6">
-                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Related Prompts</h3>
-                    <div class="space-y-3">
-                        <!-- This would be populated with actual related prompts -->
-                        <div class="p-3 bg-white dark:bg-gray-700 rounded-lg">
-                            <h4 class="font-medium text-gray-900 dark:text-white text-sm">Best prompts for {{ tool.name }}</h4>
-                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Get the most out of this tool</p>
-                        </div>
-                        <div class="p-3 bg-white dark:bg-gray-700 rounded-lg">
-                            <h4 class="font-medium text-gray-900 dark:text-white text-sm">Advanced techniques</h4>
-                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Master {{ tool.name }}</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
-<!-- Reviews Section -->
-<section class="py-12 bg-gray-50 dark:bg-gray-800">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex items-center justify-between mb-8">
-            <h2 class="text-2xl font-bold text-gray-900 dark:text-white">User Reviews</h2>
-            <button id="openReviewModalBtn" class="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700">
-                Write a Review
-            </button>
-        </div>
-
-        <div id="reviewsContainer" class="space-y-4 hidden"></div>
-
-        <div id="noReviews" class="text-center py-12">
-            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path>
-            </svg>
-            <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No reviews yet</h3>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Be the first to review this tool!</p>
-        </div>
+  <header class="detail-head">
+    <div class="detail-head__main">
+      {{ tool_logo(tool, 44) }}
+      <div>
+        <h1>{{ tool.name }}</h1>
+        <p class="detail-head__tagline">{{ tool.short_description or tool.category }}</p>
+        <p class="detail-head__meta">
+          <span>{{ tool.category }}</span>
+          <span aria-hidden="true">·</span>
+          {{ price_chip(tool.pricing) }}
+          {% if tool.review_count %}
+          <span aria-hidden="true">·</span>
+          <span class="mono" id="ratingInline">{{ "%.1f"|format(tool.rating) }} from {{ tool.review_count }}
+            review{{ '' if tool.review_count == 1 else 's' }}</span>
+          {% endif %}
+        </p>
+      </div>
     </div>
 
-    <!-- Review Modal -->
-    <div id="reviewModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
-        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-lg p-6">
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Write a Review</h3>
-                <button id="closeReviewModalBtn" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">✕</button>
-            </div>
-            <form id="reviewForm" class="space-y-4">
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Rating</label>
-                    <div id="ratingStars" class="flex space-x-2 cursor-pointer select-none">
-                        <span data-value="1" class="text-gray-300 hover:text-yellow-400">★</span>
-                        <span data-value="2" class="text-gray-300 hover:text-yellow-400">★</span>
-                        <span data-value="3" class="text-gray-300 hover:text-yellow-400">★</span>
-                        <span data-value="4" class="text-gray-300 hover:text-yellow-400">★</span>
-                        <span data-value="5" class="text-gray-300 hover:text-yellow-400">★</span>
-                    </div>
-                    <input type="hidden" id="reviewRating" value="0">
-                </div>
-                <div>
-                    <label for="reviewContent" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Review</label>
-                    <textarea id="reviewContent" rows="4" class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100" placeholder="Share your experience..."></textarea>
-                </div>
-                <div class="flex items-center justify-end space-x-2">
-                    <button type="button" id="cancelReviewBtn" class="px-4 py-2 rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300">Cancel</button>
-                    <button type="submit" class="px-4 py-2 rounded-md bg-blue-600 text-white hover:bg-blue-700">Submit</button>
-                </div>
-            </form>
-        </div>
+    <div class="detail-head__actions">
+      <a class="btn btn-primary" href="{{ tool.website }}" target="_blank" rel="noopener noreferrer">
+        Visit website
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+          aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4 10 14"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>
+        </svg>
+      </a>
+      {% if current_user.is_authenticated %}
+      <button type="button" class="btn btn-quiet" id="saveTool" data-tool-id="{{ tool.id }}"
+        aria-pressed="{{ 'true' if is_saved else 'false' }}">
+        {{ 'Saved' if is_saved else 'Save' }}
+      </button>
+      {% else %}
+      <a class="btn btn-quiet" href="{{ url_for('login', next=request.full_path) }}">Save</a>
+      {% endif %}
     </div>
-</section>
+  </header>
+
+  <div class="detail-grid">
+    <div class="detail-main">
+      <section class="section--tight" aria-labelledby="about-heading">
+        <h2 id="about-heading">About {{ tool.name }}</h2>
+        <div class="prose">
+          {{ (tool.description or tool.short_description or 'No description recorded yet.')|safe }}
+        </div>
+        {% if tool_tags %}
+        <p class="detail-head__meta" style="margin-top: 12px;">
+          <span class="muted">Covers</span>
+          {% for tag in tool_tags %}<span class="chip">{{ tag }}</span>{% endfor %}
+        </p>
+        {% endif %}
+      </section>
+
+      {% if attached_prompts %}
+      <section class="section--tight" aria-labelledby="prompts-heading">
+        <h2 id="prompts-heading">What to type</h2>
+        <ol class="rows">
+          {% for prompt in attached_prompts %}
+          <li>
+            <a class="row" href="{{ url_for('prompt_detail', prompt_id=prompt.id) }}">
+              <span>{{ prompt.title }}</span>
+              <span class="mono">{{ prompt.category }}</span>
+            </a>
+          </li>
+          {% endfor %}
+        </ol>
+      </section>
+      {% endif %}
+
+      <section class="section--tight" id="reviews" aria-labelledby="reviews-heading">
+        <div class="section__head">
+          <div>
+            <h2 id="reviews-heading">Reviews</h2>
+            <p class="section__note" id="reviewSummary">
+              {%- if tool.review_count -%}{{ tool.review_count }} review{{ '' if tool.review_count == 1 else 's' }}
+              {%- else -%}No reviews yet{%- endif -%}
+            </p>
+          </div>
+        </div>
+
+        <div id="reviewList" class="review-list" aria-live="polite">
+          <p class="muted">Loading reviews…</p>
+        </div>
+
+        {% if current_user.is_authenticated %}
+        <form class="review-form panel" id="reviewForm">
+          <h3>Write a review</h3>
+          <div class="review-form__row">
+            <label class="field-label" for="reviewRating">Rating</label>
+            <select class="select" id="reviewRating" name="rating" required>
+              <option value="" disabled selected>Choose a rating</option>
+              <option value="5">5 — excellent</option>
+              <option value="4">4 — good</option>
+              <option value="3">3 — fine</option>
+              <option value="2">2 — weak</option>
+              <option value="1">1 — poor</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="reviewContent">What did it do for you?</label>
+            <textarea class="field" id="reviewContent" name="content" rows="3"
+              placeholder="What you used it for, and whether it held up"></textarea>
+          </div>
+          <div class="review-form__foot">
+            <button class="btn btn-primary" type="submit">Post review</button>
+            <span class="form-status" id="reviewStatus" role="status"></span>
+          </div>
+        </form>
+        {% else %}
+        <p class="section__note">Reviews are written by logged-in members.
+          <a href="{{ url_for('login', next=request.full_path) }}">Log in</a> to add one.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <aside class="detail-aside" aria-label="Facts about {{ tool.name }}">
+      <div class="panel">
+        <div class="panel__head">
+          <h2 class="panel__title">Facts</h2>
+        </div>
+        <dl class="facts">
+          <div class="row"><dt>Category</dt><dd>{{ tool.category }}</dd></div>
+          <div class="row"><dt>Pricing</dt><dd>{{ tool.pricing }}</dd></div>
+          {% if tool.review_count %}
+          <div class="row"><dt>Rating</dt><dd class="mono">{{ "%.1f"|format(tool.rating) }}</dd></div>
+          <div class="row"><dt>Reviews</dt><dd class="mono">{{ tool.review_count }}</dd></div>
+          {% endif %}
+          {% if tool.website %}
+          <div class="row"><dt>Website</dt><dd><a href="{{ tool.website }}" target="_blank"
+                rel="noopener noreferrer">{{ tool.website|domain_from_url }}</a></dd></div>
+          {% endif %}
+        </dl>
+      </div>
+
+      {% if similar_tools %}
+      <div class="panel">
+        <div class="panel__head">
+          <h2 class="panel__title">Similar in {{ tool.category }}</h2>
+        </div>
+        <ol class="entry-list">
+          {% for other in similar_tools %}
+          <li>
+            <a class="entry entry--plain" href="{{ url_for('tool_detail', tool_id=other.id) }}">
+              {{ tool_logo(other, 24) }}
+              <span class="entry__body">
+                <span class="entry__name">{{ other.name }}</span>
+              </span>
+              <span class="entry__meta">{{ price_chip(other.pricing) }}</span>
+            </a>
+          </li>
+          {% endfor %}
+        </ol>
+      </div>
+      {% endif %}
+    </aside>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const toolId = {{ tool.id }};
+  const toolId = {{ tool.id }};
+  const reviewList = document.getElementById('reviewList');
+  const reviewSummary = document.getElementById('reviewSummary');
 
-    // Bookmark functionality
-    const bookmarkLabel = document.getElementById('bookmarkLabel');
-    const bookmarkCheckbox = document.getElementById('bookmarkCheckbox');
+  function escapeText(s) {
+    const d = document.createElement('div');
+    d.textContent = s == null ? '' : String(s);
+    return d.innerHTML;
+  }
 
-    // Initial state
-    fetch(`/api/tool/${toolId}/bookmark_status`)
-        .then(res => res.json())
-        .then(data => {
-            if (data.is_bookmarked) {
-                bookmarkCheckbox.checked = true;
-            }
-        });
-
-    bookmarkLabel.addEventListener('click', function() {
-        fetch(`/api/bookmark/tool/${toolId}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' }
-        })
-        .then(res => res.json())
-        .then(data => {
-            if (data.success) {
-                bookmarkCheckbox.checked = data.action === 'bookmark';
-                showNotification(data.message, 'success');
-            } else {
-                showNotification(data.message || 'Error bookmarking tool', 'error');
-                // Revert checkbox state on failure
-                bookmarkCheckbox.checked = !bookmarkCheckbox.checked;
-            }
-        })
-        .catch(() => {
-            showNotification('Error bookmarking tool', 'error');
-            bookmarkCheckbox.checked = !bookmarkCheckbox.checked;
-        });
-    });
-
-// Notification helper
-function showNotification(message, type) {
-    const notification = document.createElement('div');
-    let bgColor = 'bg-blue-500';
-    if (type === 'success') bgColor = 'bg-green-500';
-    else if (type === 'error') bgColor = 'bg-red-500';
-    else if (type === 'warning') bgColor = 'bg-yellow-500';
-    else if (type === 'info') bgColor = 'bg-blue-500';
-    
-    notification.className = `fixed top-4 right-4 px-6 py-3 rounded-lg text-white font-medium z-50 ${bgColor}`;
-    notification.textContent = message;
-    
-    document.body.appendChild(notification);
-    
-    setTimeout(() => {
-        notification.remove();
-    }, 3000);
-}
-
-// Reviews functionality
-    const toolId = {{ tool.id }};
-    const reviewsContainer = document.getElementById('reviewsContainer');
-    const noReviews = document.getElementById('noReviews');
-    const openModalBtn = document.getElementById('openReviewModalBtn');
-    const closeModalBtn = document.getElementById('closeReviewModalBtn');
-    const cancelReviewBtn = document.getElementById('cancelReviewBtn');
-    const reviewModal = document.getElementById('reviewModal');
-    const reviewForm = document.getElementById('reviewForm');
-    const ratingStars = document.getElementById('ratingStars');
-    const reviewRating = document.getElementById('reviewRating');
-    const reviewContent = document.getElementById('reviewContent');
-
-    const avgRatingHeader = document.getElementById('avgRatingHeader');
-    const reviewCountHeader = document.getElementById('reviewCountHeader');
-    const avgRatingSidebar = document.getElementById('avgRatingSidebar');
-    const reviewCountSidebar = document.getElementById('reviewCountSidebar');
-
-    function openModal() {
-        reviewModal.classList.remove('hidden');
-        reviewModal.classList.add('flex');
+  function renderReviews(reviews) {
+    if (!reviews.length) {
+      // The summary line above already says "No reviews yet"; don't repeat it.
+      reviewList.innerHTML = '';
+      return;
     }
+    reviewList.innerHTML = reviews.map((r) => `
+      <article class="review">
+        <div class="review__head">
+          <span class="review__user">${escapeText(r.user)}</span>
+          <span class="review__score mono">${Number(r.rating).toFixed(1)} / 5</span>
+        </div>
+        ${r.content ? `<p class="review__body">${escapeText(r.content)}</p>` : ''}
+      </article>`).join('');
+  }
 
-    function closeModal() {
-        reviewModal.classList.add('hidden');
-        reviewModal.classList.remove('flex');
+  function loadReviews() {
+    fetch(`/api/tool/${toolId}/reviews`)
+      .then((r) => r.json())
+      .then((reviews) => {
+        renderReviews(reviews);
+        reviewSummary.textContent = reviews.length
+          ? `${reviews.length} review${reviews.length === 1 ? '' : 's'}`
+          : 'No reviews yet';
+      })
+      .catch(() => { reviewList.innerHTML = '<p class="muted">Reviews could not be loaded.</p>'; });
+  }
+  loadReviews();
+
+  document.getElementById('reviewForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const status = document.getElementById('reviewStatus');
+    const button = e.target.querySelector('button[type="submit"]');
+    const payload = {
+      rating: Number(document.getElementById('reviewRating').value),
+      content: document.getElementById('reviewContent').value
+    };
+    button.disabled = true;
+    status.textContent = 'Posting…';
+    try {
+      const response = await fetch(`/api/tool/${toolId}/reviews`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+      if (!data.success) throw new Error(data.message || 'Could not save');
+      status.textContent = 'Saved';
+      document.getElementById('reviewContent').value = '';
+      const inline = document.getElementById('ratingInline');
+      if (inline) inline.textContent = `${Number(data.rating).toFixed(1)} from ${data.review_count} review${data.review_count === 1 ? '' : 's'}`;
+      loadReviews();
+    } catch (error) {
+      status.textContent = error.message || 'Something went wrong';
+    } finally {
+      button.disabled = false;
     }
+  });
 
-    function renderStars(rating) {
-        let html = '';
-        for (let i = 1; i <= 5; i++) {
-            html += `<svg class="w-4 h-4 ${i <= rating ? 'text-yellow-400' : 'text-gray-300'}" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>`;
-        }
-        return html;
+  const saveBtn = document.getElementById('saveTool');
+  saveBtn?.addEventListener('click', async () => {
+    const pressed = saveBtn.getAttribute('aria-pressed') === 'true';
+    const response = await fetch(`/api/bookmark/tool/${toolId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }).catch(() => null);
+    if (!response || response.status === 401) {
+      window.location.href = '{{ url_for("login", next=request.full_path) }}';
+      return;
     }
-
-    function renderReviews(reviews) {
-        if (!reviews || reviews.length === 0) {
-            reviewsContainer.classList.add('hidden');
-            noReviews.classList.remove('hidden');
-            return;
-        }
-        noReviews.classList.add('hidden');
-        reviewsContainer.classList.remove('hidden');
-        reviewsContainer.innerHTML = reviews.map(r => `
-            <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-                <div class="flex items-start justify-between">
-                    <div>
-                        <div class="flex items-center space-x-2">
-                            <div class="flex items-center space-x-1">${renderStars(r.rating)}</div>
-                            <span class="text-sm text-gray-500 dark:text-gray-400">by ${r.user}</span>
-                        </div>
-                        <p class="mt-2 text-gray-700 dark:text-gray-300">${(r.content || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>
-                    </div>
-                    <span class="text-xs text-gray-400">${new Date(r.created_at).toLocaleDateString()}</span>
-                </div>
-            </div>
-        `).join('');
+    const data = await response.json().catch(() => null);
+    if (data && data.success) {
+      saveBtn.setAttribute('aria-pressed', String(!pressed));
+      saveBtn.textContent = !pressed ? 'Saved' : 'Save';
     }
-
-    function refreshAggregate(rating, count) {
-        if (typeof rating === 'number') {
-            const r = rating.toFixed(1);
-            if (avgRatingHeader) avgRatingHeader.textContent = r;
-            if (avgRatingSidebar) avgRatingSidebar.textContent = `${r}/5`;
-        }
-        if (typeof count === 'number') {
-            const c = count.toLocaleString();
-            if (reviewCountHeader) reviewCountHeader.textContent = `(${c} reviews)`;
-            if (reviewCountSidebar) reviewCountSidebar.textContent = c;
-        }
-    }
-
-    function fetchReviews() {
-        fetch(`/api/tool/${toolId}/reviews`)
-            .then(res => res.json())
-            .then(data => {
-                renderReviews(data);
-            })
-            .catch(() => {
-                // keep silent
-            });
-    }
-
-    // Modal open/close
-    if (openModalBtn) openModalBtn.addEventListener('click', openModal);
-    if (closeModalBtn) closeModalBtn.addEventListener('click', closeModal);
-    if (cancelReviewBtn) cancelReviewBtn.addEventListener('click', closeModal);
-    if (reviewModal) reviewModal.addEventListener('click', (e) => {
-        if (e.target === reviewModal) closeModal();
-    });
-
-    // Interactive stars in modal
-    if (ratingStars) {
-        ratingStars.querySelectorAll('span').forEach(star => {
-            star.addEventListener('mouseenter', function() {
-                const val = Number(this.dataset.value);
-                ratingStars.querySelectorAll('span').forEach(s => {
-                    s.classList.toggle('text-yellow-400', Number(s.dataset.value) <= val);
-                    s.classList.toggle('text-gray-300', Number(s.dataset.value) > val);
-                });
-            });
-            star.addEventListener('click', function() {
-                reviewRating.value = this.dataset.value;
-            });
-        });
-        ratingStars.addEventListener('mouseleave', function() {
-            const val = Number(reviewRating.value || 0);
-            ratingStars.querySelectorAll('span').forEach(s => {
-                s.classList.toggle('text-yellow-400', Number(s.dataset.value) <= val);
-                s.classList.toggle('text-gray-300', Number(s.dataset.value) > val);
-            });
-        });
-    }
-
-    // Submit review
-    if (reviewForm) {
-        reviewForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-            const ratingVal = Number(reviewRating.value);
-            const contentVal = (reviewContent.value || '').trim();
-            if (!ratingVal || ratingVal < 1 || ratingVal > 5) {
-                showNotification('Please select a rating (1-5).', 'warning');
-                return;
-            }
-            fetch(`/api/tool/${toolId}/reviews`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ rating: ratingVal, content: contentVal })
-            })
-            .then(res => {
-                if (res.status === 401) {
-                    showNotification('Please log in to write a review.', 'warning');
-                }
-                return res.json();
-            })
-            .then(data => {
-                if (data && data.success) {
-                    showNotification('Review saved.', 'success');
-                    closeModal();
-                    fetchReviews();
-                    if (typeof data.rating === 'number' && typeof data.review_count === 'number') {
-                        refreshAggregate(data.rating, data.review_count);
-                    }
-                } else if (data && data.message) {
-                    showNotification(data.message, 'error');
-                }
-            })
-            .catch(() => showNotification('Failed to submit review.', 'error'));
-        });
-    }
-
-    // Initial load
-    fetchReviews();
-});
+  });
 </script>
 {% endblock %}

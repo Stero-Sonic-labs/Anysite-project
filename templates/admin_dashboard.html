@@ -1,26 +1,70 @@
 {% extends "base.html" %}
 
-{% block title %}Admin — ANY SITE HUB{% endblock %}
-{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block title %}ANY SITE HUB — Admin{% endblock %}
 
 {% block content %}
-<div class="max-w-6xl mx-auto px-4 py-10">
-  <div class="flex items-center justify-between mb-8">
-    <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Admin</h1>
-    <div class="flex gap-3 text-sm">
-      <a href="{{ url_for('admin.users') }}" class="text-blue-600 dark:text-blue-400 hover:underline">Users</a>
-      <a href="{{ url_for('admin.add_tool') }}" class="text-blue-600 dark:text-blue-400 hover:underline">Add tool</a>
-      <a href="{{ url_for('dashboard.index') }}" class="text-blue-600 dark:text-blue-400 hover:underline">Dashboard</a>
+<div class="container">
+  <section class="page-head">
+    <div class="page-head__row">
+      <div>
+        <h1>Admin</h1>
+        <p class="page-head__note">Catalogue and content tools. Every number here is counted from the database.</p>
+      </div>
+      <a class="btn btn-primary" href="{{ url_for('admin.add_tool') }}">Add a tool</a>
     </div>
-  </div>
+  </section>
 
-  <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-    {% for label, value in [('Tools', tool_count), ('Users', user_count), ('Prompts', prompt_count), ('Posts', post_count)] %}
-    <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-5">
-      <div class="text-3xl font-bold text-gray-900 dark:text-white">{{ value }}</div>
-      <div class="text-sm text-gray-500 dark:text-gray-400">{{ label }}</div>
+  <section class="section--tight">
+    <div class="panel">
+      <div class="panel__head">
+        <h2 class="panel__title">In the database</h2>
+      </div>
+      <ul class="rows">
+        <li><div class="row"><span class="secondary">Tools</span><span class="mono">{{ tool_count }}</span></div></li>
+        <li><div class="row"><span class="secondary">Accounts</span><span class="mono">{{ user_count }}</span></div></li>
+        <li><div class="row"><span class="secondary">Prompts</span><span class="mono">{{ prompt_count }}</span></div></li>
+        <li><div class="row"><span class="secondary">Posts</span><span class="mono">{{ post_count }}</span></div></li>
+      </ul>
     </div>
-    {% endfor %}
-  </div>
+
+    <div class="panel" style="margin-top: 24px;">
+      <div class="panel__head">
+        <h2 class="panel__title">What this panel can do</h2>
+      </div>
+      <ul class="rows">
+        <li>
+          <div class="row">
+            <div>
+              <span class="row-title">Add a tool</span>
+              <span class="row-meta">Name, website, category, pricing, description</span>
+            </div>
+            <a class="btn btn-quiet btn-sm" href="{{ url_for('admin.add_tool') }}">Open</a>
+          </div>
+        </li>
+        <li>
+          <div class="row">
+            <div>
+              <span class="row-title">Check the public index</span>
+              <span class="row-meta">What a visitor sees after a tool is added</span>
+            </div>
+            <a class="btn btn-quiet btn-sm" href="{{ url_for('tools') }}">Open</a>
+          </div>
+        </li>
+        <li>
+          <div class="row">
+            <div>
+              <span class="row-title">Moderate the community</span>
+              <span class="row-meta">Posts and comments appear as they are created</span>
+            </div>
+            <a class="btn btn-quiet btn-sm" href="{{ url_for('community') }}">Open</a>
+          </div>
+        </li>
+      </ul>
+    </div>
+
+    <p class="field-hint" style="margin-top: 16px;">
+      Editing an existing tool has a route (<code>/admin/tools/&lt;id&gt;/edit</code>) but no form yet, so it is not linked here.
+    </p>
+  </section>
 </div>
 {% endblock %}

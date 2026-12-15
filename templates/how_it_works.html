@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}How this works — ANY SITE HUB{% endblock %}
+
+{% block description %}How ANY SITE HUB indexes {{ total_tools|format_number }} AI tools: describe a job, get one
+tool or the ordered steps it needs, and compare price before you sign up.{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div class="container">
+    <h1>How this works</h1>
+    <p class="page-head__note">
+      {{ total_tools|format_number }} tools across {{ category_count }} categories, each one placed by the job it does.
+    </p>
+  </div>
+</section>
+
+<section class="section section--plain">
+  <div class="container">
+    <article class="prose">
+      <h2>Start with the job, not the tool</h2>
+      <p>
+        Most directories are lists of names. This one is organised by what you are trying to finish, so you can
+        describe the task in plain language — “write a cover letter for an internship”, “turn a script into a
+        narrated video” — and read the matches instead of guessing which product is relevant.
+      </p>
+      <p>
+        Search runs over the tool's name, its description and its category. If a phrase returns nothing, describe
+        the function rather than the product.
+      </p>
+
+      <h2>When one tool cannot finish the job</h2>
+      <p>
+        Some tasks need three steps and three different tools. The assistant answers with either a single tool or
+        the ordered chain a job needs — script, then voice, then edit — and says which step each tool covers. Ask
+        from the hero on the home page; no account is required for that.
+      </p>
+
+      <h2>Read the price before the pitch</h2>
+      <p>
+        Each entry carries a price chip: <strong>Free</strong>, <strong>Freemium</strong> or <strong>Paid</strong>.
+        A few entries still carry the label their source catalogue used — a repository host or a notebook service
+        instead of a price — so treat that chip as unverified and check the tool's own site.
+      </p>
+      <p>
+        Filter by price on the <a href="{{ url_for('tools') }}">tools page</a> when the budget is the constraint
+        rather than the task.
+      </p>
+
+      <h2>Ratings, and why most are missing</h2>
+      <p>
+        A rating appears only after a member has reviewed a tool. There is no score to average yet for most of the
+        index, so the rating column stays empty rather than showing an invented one. Reviews move a tool's position
+        when you sort by “Most reviewed”.
+      </p>
+      <p>
+        Written a review? It shows on the tool's page and counts towards its position. One review per member per
+        tool, and you can change it later.
+      </p>
+
+      <h2>What an account adds</h2>
+      <ul>
+        <li><strong>Saved tools and prompts</strong> — the bookmark on any row puts it on your dashboard, so you can
+          compare without keeping tabs open.</li>
+        <li><strong>Reviews</strong> — rate a tool and say what it does well; that is what moves the ranking.</li>
+        <li><strong>Prompts</strong> — write down the wording that worked, attached to the tool it belongs to.</li>
+        <li><strong>Community</strong> — post a thread or ask a question in the open index.</li>
+      </ul>
+
+      <h2>What you will find, and what you will not</h2>
+      <p>
+        Every number on this site comes from the catalogue: tool counts, category counts, members, posts, reviews.
+        Nothing is padded. When a page is empty it says so, because a fabricated count would be a worse answer than
+        an honest zero.
+      </p>
+      <p>
+        Want to look at something specific? <a href="{{ url_for('tools') }}">Browse the catalogue</a>, or
+        <a href="{{ url_for('categories') }}">start from a category</a>.
+      </p>
+    </article>
+  </div>
+</section>
+{% endblock %}

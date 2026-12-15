@@ -26,7 +26,7 @@
         {% if bookmark.tool %}
         <a href="{{ url_for('tool_detail', tool_id=bookmark.tool.id) }}"
            class="flex items-start gap-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4 hover:border-blue-400 transition-colors">
-          <img src="{{ tool_logo(bookmark.tool.website, 64) }}" alt="" width="40" height="40"
+          <img src="{{ tool_logo_url(bookmark.tool.website, 64) }}" alt="" width="40" height="40"
                loading="lazy" decoding="async" class="w-10 h-10 object-contain rounded"
                onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/tool-placeholder.svg') }}'">
           <div>

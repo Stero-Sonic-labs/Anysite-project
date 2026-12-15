@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Page not found — ANY SITE HUB{% endblock %}
+
+{% block robots %}
+<meta name="robots" content="noindex, follow">
+{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container">
+    <p class="mono muted">404</p>
+    <h1 style="margin-top: 8px;">That page isn’t in the index.</h1>
+    <p class="section__note" style="margin-top: 12px;">
+      The link may be old, or the tool may have been removed. Everything searchable is still one search away.
+    </p>
+    <form class="hero__search" role="search" action="{{ url_for('tools') }}" method="get">
+      <label class="sr-only" for="q404">Search tools</label>
+      <input id="q404" name="search" class="field" type="search" placeholder="What do you need to do?">
+      <button class="btn btn-primary" type="submit">Search</button>
+    </form>
+    <div style="display: flex; gap: 10px; margin-top: 24px; flex-wrap: wrap;">
+      <a class="btn btn-quiet" href="{{ url_for('home') }}">Back to the index</a>
+      <a class="btn btn-quiet" href="{{ url_for('tools') }}">Browse all tools</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
