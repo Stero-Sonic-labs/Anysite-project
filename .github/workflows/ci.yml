@@ -1,0 +1,67 @@
+name: CI
+
+# Tests must pass before anything merges. The checks here catch real defects: a
+# syntax/undefined-name pass over the app, then the full pytest suite against an
+# in-memory SQLite database (no external service, no secrets).
+
+on:
+  pull_request:
+  push:
+    # The deploy branch is included: Render watches it, so it needs the same gate.
+    branches:
+      - main
+      - fix/deploy-readiness
+      - "deployment/**"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: tests (python 3.11)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      # The app refuses to boot without a key; a throwaway value is enough for tests.
+      SECRET_KEY: ci-not-a-real-secret
+      # File-backed SQLite: the app passes pool sizing to the engine, which the in-memory
+      # URL rejects.
+      DATABASE_URL: "sqlite:///./ci_test.db"
+      RATELIMIT_ENABLED: "0"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Undefined names and syntax errors
+        run: |
+          pip install ruff==0.6.9
+          ruff check --select E9,F63,F7,F82 \
+            app.py models.py decorators.py validators.py ingestion.py \
+            retrieval.py rag_assistant.py agent_client.py blueprints/ tests/
+
+      - name: Run tests
+        run: python -m pytest -q
+
+  build-image:
+    name: docker build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the deployment image
+        # Proves the Dockerfile still builds, including the catalogue import and the
+        # vector index build that runs at image build time.
+        run: docker build -t anysite-ci:test .
