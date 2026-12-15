@@ -352,3 +352,22 @@ class CommentLike(db.Model):
 
     # One like per user per comment
     __table_args__ = (db.UniqueConstraint('user_id', 'comment_id', name='unique_comment_like'),)
+
+
+class AssistantUsage(db.Model):
+    """Daily question counter for the assistant.
+
+    Kept in the database because flask-limiter's in-memory store disagreed with itself on
+    this deployment: the same client was allowed 200,200,200,200,429,200 in one day. A row
+    per day and subject is cheap and cannot drift between workers or restarts.
+    """
+    __tablename__ = 'assistant_usage'
+
+    id = db.Column(db.Integer, primary_key=True)
+    day = db.Column(db.String(10), nullable=False, index=True)       # YYYY-MM-DD, UTC
+    subject = db.Column(db.String(80), nullable=False)               # user:<id> or ip:<addr>
+    count = db.Column(db.Integer, nullable=False, default=0)
+
+    __table_args__ = (
+        db.UniqueConstraint('day', 'subject', name='uq_assistant_usage_day_subject'),
+    )

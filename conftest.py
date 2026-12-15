@@ -50,4 +50,15 @@ def reset_rate_limiter():
         limiter.reset()
     except Exception:
         pass
+    # The assistant's daily allowance is counted in the database now, so it has to be
+    # cleared too or one test spends another's questions.
+    try:
+        from sqlalchemy import text
+        from app import app as flask_app
+        from models import db
+        with flask_app.app_context():
+            db.session.execute(text("delete from assistant_usage"))
+            db.session.commit()
+    except Exception:
+        pass
     yield

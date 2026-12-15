@@ -154,10 +154,15 @@ def get_real_ip():
     return real_ip
 
 # Initialize limiter with fallback to memory storage
+# Flask-Limiter reads `enabled` when it is constructed, so the environment variable has to
+# be read here rather than from app.config afterwards (setting config later did nothing).
+_limiter_enabled = (os.environ.get('RATELIMIT_ENABLED', 'true').strip().lower()
+                    not in ('0', 'false', 'no', 'off'))
 try:
     limiter = Limiter(
         get_real_ip,  # Use our custom function instead of get_remote_address
         app=app,
+        enabled=_limiter_enabled,
         storage_uri=_ratelimit_storage_uri,
         default_limits=["60 per minute", "200 per day"]
     )
@@ -167,6 +172,7 @@ except Exception as e:
     limiter = Limiter(
         get_real_ip,
         app=app,
+        enabled=_limiter_enabled,
         storage_uri='memory://',
         default_limits=["60 per minute", "200 per day"]
     )
@@ -2649,6 +2655,70 @@ def _assistant_limit() -> str:
     return '10 per minute; 10 per day'
 
 
+ASSISTANT_GUEST_DAILY = int(os.environ.get('ASSISTANT_GUEST_DAILY', '2'))
+ASSISTANT_USER_DAILY = int(os.environ.get('ASSISTANT_USER_DAILY', '10'))
+ASSISTANT_POWER_DAILY = int(os.environ.get('ASSISTANT_POWER_DAILY', '1000'))
+
+
+def _assistant_limit_response(used: int, cap: int):
+    """The answer both chat endpoints give when the daily allowance is gone."""
+    if getattr(current_user, 'is_authenticated', False):
+        return jsonify({
+            'success': False,
+            'error': 'rate_limited',
+            'message': f'That is all {cap} questions for today. The counter resets tomorrow.',
+            'used': used, 'cap': cap,
+        }), 429
+    return jsonify({
+        'success': False,
+        'error': 'login_required',
+        'message': f'You have used your {cap} free questions. Sign in for {ASSISTANT_USER_DAILY} a day and saved history.',
+        'login_url': url_for('login', next='/agent'),
+        'used': used, 'cap': cap,
+    }), 429
+
+
+def _assistant_subject_key() -> str:
+    if getattr(current_user, 'is_authenticated', False):
+        return f'user:{current_user.id}'
+    return f'ip:{get_real_ip()}'
+
+
+def _assistant_daily_cap() -> int:
+    if _assistant_is_power_user():
+        return ASSISTANT_POWER_DAILY
+    if getattr(current_user, 'is_authenticated', False):
+        return ASSISTANT_USER_DAILY
+    return ASSISTANT_GUEST_DAILY
+
+
+def _assistant_spend() -> tuple:
+    """Count this request against today's allowance.
+
+    Returns (allowed, used, cap). One upsert per question: the database does the increment,
+    so two requests arriving together cannot both read a stale count.
+    """
+    from sqlalchemy import text as _sql
+
+    day = datetime.utcnow().strftime('%Y-%m-%d')   # module imports datetime, not timezone
+    subject = _assistant_subject_key()
+    cap = _assistant_daily_cap()
+    try:
+        db.session.execute(_sql(
+            'INSERT INTO assistant_usage (day, subject, count) VALUES (:d, :s, 1) '
+            'ON CONFLICT (day, subject) DO UPDATE SET count = assistant_usage.count + 1'
+        ), {'d': day, 's': subject})
+        db.session.commit()
+        used = db.session.execute(_sql(
+            'SELECT count FROM assistant_usage WHERE day = :d AND subject = :s'
+        ), {'d': day, 's': subject}).scalar() or 1
+    except Exception as exc:                      # never block the assistant on bookkeeping
+        app.logger.error('assistant usage counter failed: %s', exc)
+        db.session.rollback()
+        return True, 0, cap
+    return used <= cap, used, cap
+
+
 def _assistant_key() -> str:
     if getattr(current_user, 'is_authenticated', False):
         return f'user:{current_user.id}'
@@ -2676,6 +2746,10 @@ def chat_api():
         return jsonify({'success': False, 'error': 'Message is required'}), 400
     if not session_id:
         session_id = str(uuid.uuid4())
+
+    allowed, used, cap = _assistant_spend()
+    if not allowed:
+        return _assistant_limit_response(used, cap)
 
     result = rag_assistant.answer_question(user_message, session_id)
     return jsonify({
@@ -3823,6 +3897,10 @@ def agent_chat():
             "success": False,
             "message": "Field 'message' is required and cannot be empty."
         }), 400
+
+    allowed, used, cap = _assistant_spend()
+    if not allowed:
+        return _assistant_limit_response(used, cap)
 
     try:
         result = rag_assistant.answer_question(message, session_id)
