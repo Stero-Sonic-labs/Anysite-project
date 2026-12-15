@@ -181,3 +181,10 @@ uploads/
 media/
 .neon
 .env.local
+
+# local operator scripts (read ~/.render/cli.yaml, never commit)
+set_render_env.py
+update_db_secret.py
+switch_repo.py
+create_service.py
+oracle_deploy.sh
