@@ -47,9 +47,60 @@ def get_cached_module(module_name):
     return _module_cache[module_name]
 
 # =============================================================================
+# Error reporting — opt-in. Nothing is sent unless SENTRY_DSN is set.
+# =============================================================================
+SENTRY_ACTIVE = False
+
+
+def _sentry_scrub(event, hint):
+    """Strip anything that could carry a session, a password or a key.
+
+    Sentry is for stack traces, not for user data: cookies, form bodies, query strings
+    and auth headers are removed before an event ever leaves the process.
+    """
+    request_data = event.get('request') or {}
+    for field in ('cookies', 'data', 'query_string', 'env'):
+        request_data.pop(field, None)
+    headers = request_data.get('headers') or {}
+    for name in list(headers):
+        if name.lower() in ('authorization', 'cookie', 'x-api-key', 'x-csrf-token'):
+            headers.pop(name, None)
+    return event
+
+
+def _sentry_init(flask_app):
+    """Initialise Sentry for Flask when a DSN is configured."""
+    global SENTRY_ACTIVE
+    dsn = (os.environ.get('SENTRY_DSN') or '').strip()
+    if not dsn:
+        return False
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.flask import FlaskIntegration
+
+        sentry_sdk.init(
+            dsn=dsn,
+            integrations=[FlaskIntegration()],
+            send_default_pii=False,           # no IP addresses, no user identities
+            max_request_body_size='never',    # never send form bodies (passwords live there)
+            traces_sample_rate=float(os.environ.get('SENTRY_TRACES_SAMPLE_RATE', '0')),
+            release=os.environ.get('RENDER_GIT_COMMIT') or None,
+            environment=os.environ.get('SENTRY_ENVIRONMENT') or os.environ.get('FLASK_ENV', 'production'),
+            before_send=_sentry_scrub,
+        )
+        SENTRY_ACTIVE = True
+        print("✅ Sentry error reporting enabled")
+        return True
+    except Exception as exc:                  # a bad DSN must never stop the app booting
+        print(f"⚠️  Sentry not initialised: {exc}")
+        return False
+
+
+# =============================================================================
 # Flask App Initialization
 # =============================================================================
 app = Flask(__name__)
+_sentry_init(app)
 
 # =============================================================================
 # SECURITY: Load SECRET_KEY from environment variable ONLY
@@ -196,8 +247,8 @@ def after_request(response):
     # NEW: Content Security Policy (CSP) - prevents XSS attacks
     response.headers['Content-Security-Policy'] = (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://www.google-analytics.com https://www.googletagmanager.com; "
-        "style-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://fonts.googleapis.com; "
+        "script-src 'self' 'unsafe-inline' https://www.google-analytics.com https://www.googletagmanager.com; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "img-src 'self' data: https: blob:; "
         "font-src 'self' https://fonts.gstatic.com; "
         "connect-src 'self' https://www.google-analytics.com https://analytics.google.com;"
@@ -586,6 +637,20 @@ def domain_from_url(url):
         return d
     except Exception:
         return (url or '')
+
+@app.template_global()
+def tool_logo(website, size=64):
+    """Same-origin, server-cached logo URL for a tool.
+
+    Templates used to point <img> straight at Google's favicon service, so every card on
+    every page was a third-party request. This returns our own /api/logo, which fetches
+    once per domain and then serves from disk.
+    """
+    domain = domain_from_url(website or '')
+    if not domain:
+        return url_for('static', filename='img/tool-placeholder.svg')
+    return url_for('api.tool_logo', d=domain, s=size)
+
 
 @app.template_filter('format_number')
 def format_number(value):

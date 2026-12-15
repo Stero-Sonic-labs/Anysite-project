@@ -131,25 +131,10 @@
     })(window, document, "clarity", "script", "thvg8wff58");
   </script>
 
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            primary: {
-              50: '#eff6ff',
-              500: '#3b82f6',
-              600: '#2563eb',
-              700: '#1d4ed8'
-            }
-          }
-        }
-      }
-    }
-  </script>
+  <!-- Tailwind CSS — precompiled by tailwind/ (npm run build), 9 KB gzipped.
+       The CDN compiler shipped ~400 KB of JavaScript that rebuilt this CSS in every
+       browser on every page load; the output is identical. -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
   <!-- Prevent theme flickering by setting dark mode immediately -->
   <script>
       (function () {
@@ -160,55 +145,6 @@
         }
       })();
   </script>
-  <style>
-    @keyframes toggle__animation {
-
-      0%,
-      100% {
-        transform: translateY(-10px) rotateX(15deg) rotateY(-20deg);
-      }
-
-      50% {
-        transform: translateY(0px) rotateX(15deg) rotateY(-20deg);
-      }
-    }
-
-    .gradient-bg {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    }
-
-    .card-hover {
-      transition: all 0.3s ease;
-    }
-
-    .card-hover:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
-    }
-
-    /* Dark mode transitions */
-    * {
-      transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
-    }
-
-    @keyframes tilt {
-      0% {
-        transform: rotate(0deg);
-      }
-
-      25% {
-        transform: rotate(-10deg);
-      }
-
-      75% {
-        transform: rotate(10deg);
-      }
-
-      100% {
-        transform: rotate(0deg);
-      }
-    }
-  </style>
   {% block head_extra %}{% endblock %}
 </head>
 

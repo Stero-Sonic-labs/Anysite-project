@@ -251,10 +251,10 @@ machine learning tools, AI community, automation tools, ChatGPT, Midjourney, cod
                                     <div class="p-5">
                                         <div class="flex items-center">
                                             <div class="flex-shrink-0">
-                                                <img src="https://www.google.com/s2/favicons?sz=64&domain={{ tool.website|domain_from_url }}"
-                                                    onerror="this.onerror=null;this.src='https://icon.horse/icon/{{ tool.website|domain_from_url }}'"
-                                                    alt="{{ tool.name }} logo" class="w-10 h-10 object-contain"
-                                                    loading="lazy">
+                                                <img src="{{ tool_logo(tool.website, 64) }}"
+                                                    onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/tool-placeholder.svg') }}'"
+                                                    alt="{{ tool.name }} logo" class="w-10 h-10 object-contain" width="40" height="40"
+                                                    loading="lazy" decoding="async">
                                             </div>
                                             <div class="ml-4">
                                                 <h3 class="text-lg font-medium text-gray-900 dark:text-white">{{
@@ -326,9 +326,9 @@ machine learning tools, AI community, automation tools, ChatGPT, Midjourney, cod
                     <div class="flex items-start justify-between mb-4">
                         <div class="flex items-center space-x-3">
                             <div>
-                                <img src="https://www.google.com/s2/favicons?sz=64&domain={{ tool.website|domain_from_url }}"
-                                    onerror="this.onerror=null;this.src='https://icon.horse/icon/{{ tool.website|domain_from_url }}'"
-                                    alt="{{ tool.name }} logo" class="w-10 h-10 object-contain" loading="lazy">
+                                <img src="{{ tool_logo(tool.website, 64) }}"
+                                    onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/tool-placeholder.svg') }}'"
+                                    alt="{{ tool.name }} logo" class="w-10 h-10 object-contain" width="40" height="40" loading="lazy" decoding="async">
                             </div>
                             <div>
                                 <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ tool.name }}</h3>

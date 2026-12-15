@@ -121,9 +121,9 @@
                     <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6 hover:shadow-lg transition-shadow">
                         <div class="flex items-start justify-between mb-4">
                             <div>
-                                <img src="https://www.google.com/s2/favicons?sz=64&domain={{ tool.website|domain_from_url }}"
-                                     onerror="this.onerror=null;this.src='https://icon.horse/icon/{{ tool.website|domain_from_url }}'"
-                                     alt="{{ tool.name }} logo" class="w-10 h-10 object-contain" loading="lazy">
+                                <img src="{{ tool_logo(tool.website, 64) }}"
+                                     onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/tool-placeholder.svg') }}'"
+                                     alt="{{ tool.name }} logo" class="w-10 h-10 object-contain" width="40" height="40" loading="lazy" decoding="async">
                             </div>
                             <div class="flex items-center space-x-1">
                                 <span class="text-yellow-400">★</span>

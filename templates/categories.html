@@ -200,9 +200,9 @@
                 <div class="flex items-start justify-between mb-4">
                     <div class="flex items-center space-x-3">
                         <a href="{{ url_for('tool_detail', tool_id=tool.id) }}" class="hover:opacity-80 transition-opacity">
-                            <img src="https://www.google.com/s2/favicons?sz=64&domain={{ tool.website|domain_from_url }}"
-                                 onerror="this.onerror=null;this.src='https://icon.horse/icon/{{ tool.website|domain_from_url }}'"
-                                 alt="{{ tool.name }} logo" class="w-10 h-10 object-contain" loading="lazy">
+                            <img src="{{ tool_logo(tool.website, 64) }}"
+                                 onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/tool-placeholder.svg') }}'"
+                                 alt="{{ tool.name }} logo" class="w-10 h-10 object-contain" width="40" height="40" loading="lazy" decoding="async">
                         </a>
                         <div>
                             <a href="{{ url_for('tool_detail', tool_id=tool.id) }}" class="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">

@@ -38,3 +38,14 @@ instance/
 
 # Node
 node_modules/
+
+# Build tooling and optional edge experiment: not needed in the runtime image
+tailwind/node_modules/
+cloudflare/
+measure_neon.py
+set_render_env.py
+update_db_secret.py
+switch_repo.py
+grant_admin.py
+check_credential.py
+show_dns_route.py

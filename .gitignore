@@ -188,3 +188,11 @@ update_db_secret.py
 switch_repo.py
 create_service.py
 oracle_deploy.sh
+
+# precompiled into static/css by tailwind/ (commit site.css, not the toolchain)
+tailwind/node_modules/
+# edge proxy experiment: has its own package.json
+cloudflare/worker/node_modules/
+# local operator scripts
+measure_neon.py
+neon_latency.txt

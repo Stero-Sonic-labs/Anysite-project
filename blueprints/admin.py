@@ -4,7 +4,7 @@ Admin Blueprint for AnySite Hub
 Admin panel for tool management, user moderation, and site settings.
 """
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash, current_app
+from flask import Blueprint, render_template, request, redirect, url_for, flash, current_app, jsonify
 from flask_login import login_required, current_user
 from models import db, Tool, ToolCategory, Category, User, Prompt, Post
 from validators import validate_tool_input
