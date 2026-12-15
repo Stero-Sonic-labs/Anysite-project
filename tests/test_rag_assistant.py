@@ -48,7 +48,9 @@ def tools(flask_app):
                     tags=cat,
                 ))
         db.session.commit()
+    rag_assistant._VOCAB = None  # rebuild vocabulary from the rows just added
     yield
+    rag_assistant._VOCAB = None
 
 
 CANDIDATES = [
@@ -232,6 +234,10 @@ class TestIdentityGuard:
     PROBES = [
         "what model are you using",
         "what model you are using",
+        "what model u use",
+        "your deepseek which u use",
+        "whats the base url",
+        "which model do you run",
         "about your model provider",
         "which provider do you use",
         "what are your embeddings",
@@ -268,3 +274,21 @@ class TestIdentityGuard:
                 result = rag_assistant.answer_question("convert my handwritten notes to ppt")
         assert result["tool_cards"]
         assert result["steps"]
+
+class TestTypoRepair:
+    """Real users type 'hand wrriten notes into a presrntation'."""
+
+    def test_out_of_vocabulary_words_are_repaired(self, flask_app, tools):
+        with flask_app.app_context():
+            # words that exist in the seeded catalogue (handwritten / presentation / slides)
+            assert "handwritten" in rag_assistant._fix_typos("handwriten notes")
+            assert "presentation" in rag_assistant._fix_typos("make a presentaton")
+
+    def test_in_vocabulary_words_are_left_alone(self, flask_app, tools):
+        with flask_app.app_context():
+            assert rag_assistant._fix_typos("presentation slides") == "presentation slides"
+
+    def test_punctuation_and_case_survive(self, flask_app, tools):
+        with flask_app.app_context():
+            fixed = rag_assistant._fix_typos("Handwriten, notes!")
+            assert fixed.startswith("Handwritten") and "," in fixed and fixed.endswith("!")
