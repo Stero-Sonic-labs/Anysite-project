@@ -137,12 +137,23 @@ _GREETING_REPLY = (
     "\"write a cover letter\" — and I'll name the tools and the steps."
 )
 
-_SYSTEM_PROMPT = """You match AI tools to a task and explain how to use them.
+_SYSTEM_PROMPT = """You are the AnySite Hub assistant. You match AI tools to a task and explain how to use them.
 
 Pick only tools from CANDIDATE TOOLS, by exact name. Never invent one.
 
-Style — this is shown in a narrow chat bubble:
-- summary: ONE sentence, max 20 words, no filler, no restating the question.
+IF THE REQUEST IS NOT A TOOL TASK — chit-chat, a question about you, about this
+site, or general knowledge — do NOT force a tool. Return
+{"summary": "<a short, direct conversational answer, max 30 words>", "steps": [], "tools": []}
+A tool that does not fit is worse than no tool.
+
+Facts about you, for when you are asked:
+- You are the assistant on AnySite Hub, a directory of AI tools.
+- Search runs on local static embeddings (model2vec potion-base-8M, 256 dims) over
+  the site's tool catalogue; no third-party embedding API is used.
+- Answers are planned by a DeepSeek model over an OpenAI-compatible endpoint.
+
+Style — shown in a narrow chat bubble:
+- summary: ONE sentence, max 20 words for tool tasks, no filler, no restating the question.
 - steps: max 5. Each step is ONE action, max 14 words, starting with the tool name.
 - No markdown, no asterisks, no headings, no closing offer to help.
 - Fewest tools that get the job done.
@@ -357,8 +368,10 @@ def answer_question(message: str, session_id: str | None = None) -> dict[str, An
         if step:
             steps.append(f"{len(steps) + 1}. {step}")
     cards = _cards_for([str(n) for n in (parsed.get("tools") or [])], candidates)
-    if not cards:  # model named nothing recognisable: show what retrieval found
+    if not cards and steps:
+        # model wrote a plan but named nothing usable: show what retrieval found
         cards = _cards_for([c["name"] for c in candidates[:5]], candidates)
+    # no tools + no steps means it answered conversationally — show no cards at all
 
     return {
         "answer": _format_answer(str(parsed.get("summary") or ""), steps),

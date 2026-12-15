@@ -128,6 +128,28 @@ class TestAnswerQuestion:
         assert "OCR the notes" in result["answer"]
         assert "1. Notebridge OCR the pages." in result["answer"]
 
+    def test_offtopic_question_gets_no_tool_cards(self, flask_app, tools):
+        """Chit-chat and 'who are you' must not be force-matched to catalogue tools."""
+        plan = {"summary": "I'm the AnySite Hub assistant.", "steps": [], "tools": []}
+        with patch.dict(os.environ, {"LLM_API_KEY": "k", "LLM_BASE_URL": "https://x/v1"}, clear=False), \
+             patch.object(rag_assistant, "retrieve", return_value=CANDIDATES), \
+             patch.object(rag_assistant, "_ask_llm", return_value=plan):
+            with flask_app.app_context():
+                result = rag_assistant.answer_question("who created you")
+
+        assert result["steps"] == []
+        assert result["tool_cards"] == []
+        assert "assistant" in result["answer"]
+
+    def test_smalltalk_never_calls_the_llm(self, flask_app, tools):
+        with patch.dict(os.environ, {"LLM_API_KEY": "k", "LLM_BASE_URL": "https://x/v1"}, clear=False), \
+             patch.object(rag_assistant, "_ask_llm") as ask:
+            with flask_app.app_context():
+                result = rag_assistant.answer_question("hi")
+        ask.assert_not_called()
+        assert result["tool_cards"] == []
+        assert "Hi!" in result["answer"]
+
     def test_llm_failure_falls_back(self, flask_app, tools):
         fallback = {"answer": "local answer", "tool_cards": [], "sources": ["local"]}
         with patch.dict(os.environ, {"QWEN_API_KEY": "", "QWEN_BASE_URL": "", "LLM_API_KEY": "k", "LLM_BASE_URL": "https://x/v1"}, clear=False), \
