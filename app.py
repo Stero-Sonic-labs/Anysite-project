@@ -313,6 +313,15 @@ with app.app_context():
         # gunicorn/WSGI imports the app without running __main__, so a fresh container has no
         # tables. Create the schema and seed on first boot (both are no-ops once data exists).
         db.create_all()
+        # user.is_admin arrived after the first databases were created, and create_all()
+        # never alters existing tables — so older databases get the column added here.
+        user_columns = {col['name'] for col in inspect(db.engine).get_columns('user')}
+        if 'is_admin' not in user_columns:
+            from sqlalchemy import text as _sql
+            default = '0' if db.engine.dialect.name == 'sqlite' else 'false'
+            with db.engine.begin() as _conn:
+                _conn.execute(_sql(f'ALTER TABLE "user" ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT {default}'))
+            print("✅ Added missing user.is_admin column")
         if not Tool.query.first():
             from sample_data import create_sample_data
             create_sample_data()

@@ -18,6 +18,8 @@ class User(UserMixin, db.Model):
     level = db.Column(db.Integer, default=1)
     badges = db.Column(db.Text, default='[]')  # JSON string
     joined_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    # Checked by decorators.admin_required; the column was missing, so /admin always 403'd
+    is_admin = db.Column(db.Boolean, default=False, nullable=False, server_default='0')
     # Email verification fields
     email_verified = db.Column(db.Boolean, default=False, index=True)
     email_verification_token = db.Column(db.String(255), nullable=True)
