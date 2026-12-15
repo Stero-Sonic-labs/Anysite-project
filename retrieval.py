@@ -56,7 +56,9 @@ def provider() -> str:
     if choice == "off":
         return "off"
     if choice == "hosted":
-        return "hosted" if (_env("QWEN_BASE_URL") and _env("QWEN_API_KEY")) else "off"
+        base = _env("LLM_BASE_URL") or _env("QWEN_BASE_URL")
+        key = _env("LLM_API_KEY") or _env("QWEN_API_KEY")
+        return "hosted" if (base and key) else "off"
     return "local"
 
 

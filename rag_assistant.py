@@ -6,11 +6,12 @@ let an OpenAI-compatible LLM (Qwen via QWEN_BASE_URL/QWEN_API_KEY) pick the tool
 and write a step-by-step plan. With no LLM configured the caller still gets the
 existing keyword fallback, so the assistant never hard-fails.
 
-Env:
-  QWEN_BASE_URL  — e.g. https://dashscope-intl.aliyuncs.com/compatible-mode/v1
-  QWEN_API_KEY   — bearer token for that endpoint
-  QWEN_MODEL     — default qwen-plus
-  QWEN_TIMEOUT   — seconds per call, default 30
+Env (LLM_* preferred; QWEN_* still accepted):
+  LLM_BASE_URL  — OpenAI-compatible endpoint, e.g.
+                  https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1
+  LLM_API_KEY   — bearer token (keep it in the platform's secret store, never in git)
+  LLM_MODEL     — default qwen-plus
+  LLM_TIMEOUT   — seconds per call, default 30
 """
 from __future__ import annotations
 
@@ -101,12 +102,28 @@ def retrieve(query: str, limit: int = MAX_CANDIDATES) -> list[dict[str, Any]]:
     return [t for _, t in scored[:limit]]
 
 
+def _first_env(*names: str) -> str:
+    for name in names:
+        value = os.environ.get(name, "").strip()
+        if value:
+            return value
+    return ""
+
+
 def is_configured() -> bool:
-    return bool(_base_url() and os.environ.get("QWEN_API_KEY", "").strip())
+    return bool(_base_url() and _api_key())
 
 
 def _base_url() -> str:
-    return os.environ.get("QWEN_BASE_URL", "").strip().rstrip("/")
+    return _first_env("LLM_BASE_URL", "QWEN_BASE_URL").rstrip("/")
+
+
+def _api_key() -> str:
+    return _first_env("LLM_API_KEY", "QWEN_API_KEY")
+
+
+def _model() -> str:
+    return _first_env("LLM_MODEL", "QWEN_MODEL") or "qwen-plus"
 
 
 _SYSTEM_PROMPT = """You are AnySite Hub's tool-matching assistant.
@@ -174,7 +191,7 @@ def _cards_for(names: list[str], candidates: list[dict[str, Any]]) -> list[dict[
 def _ask_llm(message: str, candidates: list[dict[str, Any]]) -> dict[str, Any] | None:
     """One completion call. Returns None on any failure so the caller can fall back."""
     payload = {
-        "model": os.environ.get("QWEN_MODEL", "qwen-plus"),
+        "model": _model(),
         "temperature": 0.3,
         "response_format": {"type": "json_object"},
         "messages": [
@@ -192,10 +209,10 @@ def _ask_llm(message: str, candidates: list[dict[str, Any]]) -> dict[str, Any] |
             f"{_base_url()}/chat/completions",
             json=payload,
             headers={
-                "Authorization": f"Bearer {os.environ.get('QWEN_API_KEY', '').strip()}",
+                "Authorization": f"Bearer {_api_key()}",
                 "Content-Type": "application/json",
             },
-            timeout=int(os.environ.get("QWEN_TIMEOUT", "30")),
+            timeout=int(os.environ.get("LLM_TIMEOUT", os.environ.get("QWEN_TIMEOUT", "30"))),
         )
         resp.raise_for_status()
         content = resp.json()["choices"][0]["message"]["content"]

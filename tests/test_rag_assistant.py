@@ -83,7 +83,7 @@ class TestRetrieval:
     def test_hosted_provider_needs_its_key(self):
         import retrieval
         with patch.dict(os.environ, {"TOOL_EMBEDDINGS": "hosted", "QWEN_API_KEY": "",
-                                     "QWEN_BASE_URL": ""}, clear=False):
+                                     "QWEN_BASE_URL": "", "LLM_API_KEY": "", "LLM_BASE_URL": ""}, clear=False):
             assert retrieval.provider() == "off"
 
 
@@ -91,7 +91,7 @@ class TestAnswerQuestion:
 
     def test_no_llm_config_answers_from_retrieval(self, flask_app, tools):
         """Without a generation key we still answer from the index, with no invented steps."""
-        with patch.dict(os.environ, {"QWEN_API_KEY": "", "QWEN_BASE_URL": ""}, clear=False), \
+        with patch.dict(os.environ, {"QWEN_API_KEY": "", "QWEN_BASE_URL": "", "LLM_API_KEY": "", "LLM_BASE_URL": ""}, clear=False), \
              patch.object(rag_assistant, "retrieve", return_value=CANDIDATES):
             with flask_app.app_context():
                 result = rag_assistant.answer_question("handwritten notes to ppt")
@@ -116,7 +116,7 @@ class TestAnswerQuestion:
             "steps": ["1. Notebridge OCR the pages.", "2. Deckforge the text."],
             "tools": ["Notebridge OCR", "Deckforge"],
         }
-        with patch.dict(os.environ, {"QWEN_API_KEY": "k", "QWEN_BASE_URL": "https://x/v1"}, clear=False), \
+        with patch.dict(os.environ, {"QWEN_API_KEY": "", "QWEN_BASE_URL": "", "LLM_API_KEY": "k", "LLM_BASE_URL": "https://x/v1"}, clear=False), \
              patch.object(rag_assistant, "retrieve", return_value=CANDIDATES), \
              patch.object(rag_assistant, "_ask_llm", return_value=plan):
             with flask_app.app_context():
@@ -130,7 +130,7 @@ class TestAnswerQuestion:
 
     def test_llm_failure_falls_back(self, flask_app, tools):
         fallback = {"answer": "local answer", "tool_cards": [], "sources": ["local"]}
-        with patch.dict(os.environ, {"QWEN_API_KEY": "k", "QWEN_BASE_URL": "https://x/v1"}, clear=False), \
+        with patch.dict(os.environ, {"QWEN_API_KEY": "", "QWEN_BASE_URL": "", "LLM_API_KEY": "k", "LLM_BASE_URL": "https://x/v1"}, clear=False), \
              patch.object(rag_assistant, "retrieve", return_value=CANDIDATES), \
              patch.object(rag_assistant, "_ask_llm", return_value=None), \
              patch.object(agent_client, "keyword_fallback", return_value=dict(fallback)):
@@ -140,7 +140,7 @@ class TestAnswerQuestion:
 
     def test_unknown_tool_names_still_return_cards(self, flask_app, tools):
         plan = {"summary": "Try these.", "steps": [], "tools": ["Nonexistent Tool"]}
-        with patch.dict(os.environ, {"QWEN_API_KEY": "k", "QWEN_BASE_URL": "https://x/v1"}, clear=False), \
+        with patch.dict(os.environ, {"QWEN_API_KEY": "", "QWEN_BASE_URL": "", "LLM_API_KEY": "k", "LLM_BASE_URL": "https://x/v1"}, clear=False), \
              patch.object(rag_assistant, "retrieve", return_value=CANDIDATES), \
              patch.object(rag_assistant, "_ask_llm", return_value=plan):
             with flask_app.app_context():

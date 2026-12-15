@@ -2505,7 +2505,7 @@ def api_tools_search():
     } for tool in tools])
 
 @app.route('/api/chat', methods=['POST'])
-@limiter.limit("10 per minute")
+@limiter.limit("10 per minute; 10 per day")  # each call spends the operator's LLM credit
 def chat_api():
     """Chatbot widget endpoint.
 
@@ -3649,7 +3649,7 @@ def ingest_tool_endpoint():
 # /api/agent/chat — RAG AI Agent endpoint (n8n-backed)
 # ============================================================
 @app.route('/api/agent/chat', methods=['POST'])
-@limiter.limit("10 per minute; 50 per day")
+@limiter.limit("10 per minute; 10 per day")
 def agent_chat():
     """AI assistant: match the user's goal to catalogue tools and plan the steps.
 
