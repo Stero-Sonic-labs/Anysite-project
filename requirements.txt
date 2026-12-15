@@ -26,9 +26,10 @@ redis>=4.5
 gevent==22.10.2
 greenlet>=2.0.0
 
-# AI Agent (n8n client, RAG, retry logic)
+# AI Agent (RAG: Qwen LLM + embeddings, sqlite-vec for retrieval)
 requests>=2.31.0
 tenacity>=8.2.0
+sqlite-vec==0.1.9
 
 # Security & Monitoring
 sentry-sdk[flask]==1.39.0

@@ -320,6 +320,14 @@ with app.app_context():
         print(f"⚠️  Database inspection note: {e}")
         # Non-fatal - app can continue, schema managed via migrations
 
+# --- Semantic tool search: build the index in the background when configured ---
+if os.environ.get('QWEN_BASE_URL') and os.environ.get('QWEN_API_KEY'):
+    try:
+        import retrieval
+        retrieval.warm_async()
+    except Exception as _exc:
+        print(f"⚠️  Tool index warm-up not started: {_exc}")
+
 # --- Email verification helpers ---
 def _get_serializer():
     from itsdangerous import URLSafeTimedSerializer
@@ -2501,15 +2509,13 @@ def api_tools_search():
 def chat_api():
     """Chatbot widget endpoint.
 
-    Delegates to agent_client so the widget and /api/agent/chat share one n8n
-    path and the same local fallback. The old inline n8n call here had no
-    fallback, so a dead webhook showed "having trouble accessing knowledge"
-    on every message.
+    Same assistant as /api/agent/chat: semantic tool retrieval + LLM plan, with a
+    keyword fallback. The old inline n8n call here had no fallback, so a dead
+    webhook showed "having trouble accessing knowledge" on every message.
     """
     import uuid
 
-    import agent_client
-    from agent_client import N8NResponseParseError, N8NUnavailableError
+    import rag_assistant
 
     data = request.get_json(silent=True) or {}
     user_message = (data.get('message') or '').strip()
@@ -2520,19 +2526,15 @@ def chat_api():
     if not session_id:
         session_id = str(uuid.uuid4())
 
-    try:
-        result = agent_client.call_n8n(user_message, session_id)
-        fallback = False
-    except (N8NUnavailableError, N8NResponseParseError):
-        result = agent_client.keyword_fallback(user_message)
-        fallback = True
-
+    result = rag_assistant.answer_question(user_message, session_id)
     return jsonify({
         'success': True,
         'message': result.get('answer', ''),
+        'answer': result.get('answer', ''),
         'tool_cards': result.get('tool_cards', []),
         'sources': result.get('sources', []),
-        'fallback': fallback,
+        'steps': result.get('steps', []),
+        'fallback': result.get('fallback', True),
         'sessionId': session_id,
         'timestamp': datetime.utcnow().isoformat(),
     })
@@ -3649,34 +3651,21 @@ def ingest_tool_endpoint():
 @app.route('/api/agent/chat', methods=['POST'])
 @limiter.limit("10 per minute; 50 per day")
 def agent_chat():
-    """
-    AI assistant chat endpoint backed by an n8n RAG workflow.
+    """AI assistant: match the user's goal to catalogue tools and plan the steps.
 
     Request JSON:
-        {
-            "message":      str   — required, user's question
-            "session_id":   str   — optional, for n8n session memory
-            "chat_history": list  — optional, [{role, content}, ...]
-        }
+        {"message": str, "session_id": str, "chat_history": list}
 
     Response JSON:
-        {
-            "success":    bool
-            "answer":     str
-            "tool_cards": list[{name, pricing, website, description, logo}]
-            "sources":    list[str]
-            "fallback":   bool  — True when served from local DB, not n8n
-            "session_id": str
-        }
+        {"success": bool, "answer": str, "steps": list[str],
+         "tool_cards": [{name, pricing, website, description, logo}],
+         "sources": list[str], "fallback": bool, "session_id": str}
     """
-    import agent_client  # lazy import — keeps startup fast
-    from agent_client import N8NUnavailableError, N8NResponseParseError
+    import rag_assistant
 
-    # ── Parse request ────────────────────────────────────────────────────────
     data = request.get_json(silent=True) or {}
     message = (data.get("message") or "").strip()
     session_id = (data.get("session_id") or "anon").strip()
-    chat_history = data.get("chat_history") or []
 
     if not message:
         return jsonify({
@@ -3684,52 +3673,25 @@ def agent_chat():
             "message": "Field 'message' is required and cannot be empty."
         }), 400
 
-    # ── Try n8n RAG ──────────────────────────────────────────────────────────
     try:
-        result = agent_client.call_n8n(message, session_id, chat_history)
-        return jsonify({
-            "success":    True,
-            "answer":     result.get("answer", ""),
-            "tool_cards": result.get("tool_cards", []),
-            "sources":    result.get("sources", []),
-            "fallback":   False,
-            "session_id": session_id,
-        })
-
-    # ── n8n unreachable after retries → local keyword fallback ───────────────
-    except N8NUnavailableError:
-        app.logger.warning("n8n unavailable — serving keyword fallback for: %s", message)
-        result = agent_client.keyword_fallback(message)
-        return jsonify({
-            "success":    True,
-            "answer":     result.get("answer", ""),
-            "tool_cards": result.get("tool_cards", []),
-            "sources":    result.get("sources", []),
-            "fallback":   True,
-            "session_id": session_id,
-        })
-
-    # ── n8n replied but data was malformed ───────────────────────────────────
-    except N8NResponseParseError as exc:
-        app.logger.error("n8n response parse error: %s", exc)
-        result = agent_client.keyword_fallback(message)
-        return jsonify({
-            "success":    True,
-            "answer":     result.get("answer", ""),
-            "tool_cards": result.get("tool_cards", []),
-            "sources":    result.get("sources", []),
-            "fallback":   True,
-            "session_id": session_id,
-        })
-
-    # ── HTTP-level errors from n8n (4xx/5xx) ────────────────────────────────
+        result = rag_assistant.answer_question(message, session_id)
     except Exception as exc:
-        app.logger.error("agent_chat unexpected error: %s", exc)
+        app.logger.error("agent_chat failed: %s", exc)
         return jsonify({
             "success": False,
             "message": "The AI assistant encountered an error. Please try again.",
             "session_id": session_id,
         }), 503
+
+    return jsonify({
+        "success": True,
+        "answer": result.get("answer", ""),
+        "steps": result.get("steps", []),
+        "tool_cards": result.get("tool_cards", []),
+        "sources": result.get("sources", []),
+        "fallback": result.get("fallback", True),
+        "session_id": session_id,
+    })
 
 
 if __name__ == '__main__':
