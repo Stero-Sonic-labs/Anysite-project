@@ -180,12 +180,14 @@ def toggle_admin(user_id):
     
     if not user:
         return jsonify({'success': False, 'error': 'User not found'}), 404
-    
-    # Toggle admin status (you'll need to add is_admin column to User model)
-    # user.is_admin = not user.is_admin
-    # db.session.commit()
-    
-    flash(f'User admin status toggled.', 'success')
+
+    if user.id == current_user.id:
+        flash('You cannot remove your own admin rights.', 'warning')
+        return redirect(url_for('admin.users'))
+
+    user.is_admin = not user.is_admin
+    db.session.commit()
+    flash(f'{user.username} is {"now an admin" if user.is_admin else "no longer an admin"}.', 'success')
     return redirect(url_for('admin.users'))
 
 

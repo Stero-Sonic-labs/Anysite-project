@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Admin — ANY SITE HUB{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 py-10">
+  <div class="flex items-center justify-between mb-8">
+    <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Admin</h1>
+    <div class="flex gap-3 text-sm">
+      <a href="{{ url_for('admin.users') }}" class="text-blue-600 dark:text-blue-400 hover:underline">Users</a>
+      <a href="{{ url_for('admin.add_tool') }}" class="text-blue-600 dark:text-blue-400 hover:underline">Add tool</a>
+      <a href="{{ url_for('dashboard.index') }}" class="text-blue-600 dark:text-blue-400 hover:underline">Dashboard</a>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+    {% for label, value in [('Tools', tool_count), ('Users', user_count), ('Prompts', prompt_count), ('Posts', post_count)] %}
+    <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-5">
+      <div class="text-3xl font-bold text-gray-900 dark:text-white">{{ value }}</div>
+      <div class="text-sm text-gray-500 dark:text-gray-400">{{ label }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
