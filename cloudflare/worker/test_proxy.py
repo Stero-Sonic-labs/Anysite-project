@@ -15,6 +15,9 @@ import urllib.parse
 import urllib.request
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8787").rstrip("/")
+# Cloudflare's bot protection 403s on a bare Python user-agent, so identify as a browser.
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 ORIGIN = "https://anysite-project.onrender.com"
 results = []
 
@@ -40,7 +43,9 @@ def opener(jar=None):
 
 
 def get(path, jar=None, headers=None):
-    req = urllib.request.Request(BASE + path, headers=headers or {})
+    hdrs = {"User-Agent": UA, "Accept": "text/html,application/json"}
+    hdrs.update(headers or {})
+    req = urllib.request.Request(BASE + path, headers=hdrs)
     try:
         with opener(jar).open(req, timeout=90) as r:
             return r.status, dict(r.headers), r.read()
@@ -51,7 +56,9 @@ def get(path, jar=None, headers=None):
 def post(path, fields, jar=None):
     data = urllib.parse.urlencode(fields).encode()
     req = urllib.request.Request(BASE + path, data=data,
-                                 headers={"Content-Type": "application/x-www-form-urlencoded"})
+                                 headers={"Content-Type": "application/x-www-form-urlencoded",
+                                          "User-Agent": UA,
+                                          "Accept": "text/html,application/json"})
     try:
         with opener(jar).open(req, timeout=90) as r:
             return r.status, dict(r.headers), r.read()
@@ -104,7 +111,8 @@ def main() -> int:
     record("POST /login sets a session cookie",
            any(c.name for c in jar), f"status {code}, cookies={[c.name for c in jar]}")
 
-    secure_only = any(getattr(c, "secure", False) for c in jar)
+    # Only a problem when the proxy itself is plain http; over https a Secure cookie works.
+    secure_only = BASE.startswith("http://") and any(getattr(c, "secure", False) for c in jar)
     if secure_only:
         skip("GET /dashboard with the session",
              "the session cookie is Secure and this proxy is plain http; a browser would "

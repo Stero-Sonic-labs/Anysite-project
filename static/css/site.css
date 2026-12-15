@@ -2442,3 +2442,13 @@ html, body { overflow-x: clip; }
 .chat-msg {
   white-space: pre-wrap;
 }
+
+/* ---- lazy rendering -------------------------------------------------------
+   Catalogue rows are cheap to build but there are up to 48 per page. content-visibility
+   lets the browser skip layout and paint for rows that are far outside the viewport, and
+   contain-intrinsic-size keeps the scrollbar honest until they are measured. */
+.entry-list > .entry,
+.entry-list > li.entry {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}
