@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Admin — Categories{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 py-10">
+  <div class="flex items-center justify-between mb-6">
+    <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Categories ({{ categories|length }})</h1>
+    <a href="{{ url_for('admin.index') }}" class="text-sm text-blue-600 dark:text-blue-400 hover:underline">Back to admin</a>
+  </div>
+
+  {% if categories %}
+  <div class="overflow-x-auto bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+    <table class="w-full text-sm text-left">
+      <thead class="bg-gray-50 dark:bg-gray-900 text-gray-600 dark:text-gray-300">
+        <tr>
+          <th class="px-4 py-3">Category</th>
+          <th class="px-4 py-3">Description</th>
+          <th class="px-4 py-3 text-right">Tools</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+        {% for c in categories %}
+        <tr class="text-gray-800 dark:text-gray-200">
+          <td class="px-4 py-3 font-medium">{{ c.icon or '' }} {{ c.name }}</td>
+          <td class="px-4 py-3 text-gray-600 dark:text-gray-400">{{ c.description or '' }}</td>
+          <td class="px-4 py-3 text-right">{{ c.tool_count or 0 }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-gray-500 dark:text-gray-400">No categories yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

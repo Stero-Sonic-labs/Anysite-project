@@ -1,0 +1,17 @@
+{# Shared tab bar for the dashboard pages. Expects active_tab to be set by the route. #}
+<nav class="flex flex-wrap gap-2 mb-8 text-sm" aria-label="Dashboard sections">
+  {% set tabs = [
+      ('overview', url_for('dashboard.index'), 'Overview'),
+      ('saved_tools', url_for('dashboard.saved_tools'), 'Saved tools'),
+      ('saved_prompts', url_for('dashboard.saved_prompts'), 'Saved prompts'),
+      ('activities', url_for('dashboard.activities'), 'Activity'),
+      ('notifications', url_for('dashboard.notifications'), 'Notifications'),
+      ('profile', url_for('dashboard.profile'), 'Profile')
+  ] %}
+  {% for key, href, label in tabs %}
+  <a href="{{ href }}"
+     class="px-3 py-1.5 rounded-lg border {% if active_tab == key %}bg-blue-600 text-white border-blue-600{% else %}bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-blue-400{% endif %}">
+    {{ label }}
+  </a>
+  {% endfor %}
+</nav>

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}New post — ANY SITE HUB{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto px-4 py-10">
+  <h1 class="text-2xl font-bold text-gray-900 dark:text-white mb-2">Start a discussion</h1>
+  <p class="text-sm text-gray-600 dark:text-gray-300 mb-6">Ask a question or share what worked for you.</p>
+
+  {% if error %}
+  <div class="mb-4 px-4 py-3 rounded-lg bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 text-sm">{{ error }}</div>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('community.create_post') }}" class="space-y-4">
+    <label class="block">
+      <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Title</span>
+      <input name="title" required minlength="5" maxlength="200" value="{{ request.form.get('title', '') }}"
+             class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white">
+    </label>
+    <label class="block">
+      <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Content</span>
+      <textarea name="content" required minlength="10" rows="8"
+                class="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white">{{ request.form.get('content', '') }}</textarea>
+    </label>
+    <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium">Post</button>
+    <a href="{{ url_for('community.index') }}" class="ml-3 text-sm text-gray-500 dark:text-gray-400 hover:underline">Cancel</a>
+  </form>
+</div>
+{% endblock %}

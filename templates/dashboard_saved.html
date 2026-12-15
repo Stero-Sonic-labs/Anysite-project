@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Saved — ANY SITE HUB{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 py-10">
+  {% include "_dash_tabs.html" %}
+
+  <h1 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">
+    {% if active_tab == 'saved_prompts' %}Saved prompts{% else %}Saved tools{% endif %}
+    <span class="text-base font-normal text-gray-500 dark:text-gray-400">({{ pagination.total }})</span>
+  </h1>
+
+  {% if bookmarks %}
+  <div class="space-y-3">
+    {% for bookmark in bookmarks %}
+      {% if active_tab == 'saved_prompts' %}
+        {% if bookmark.prompt %}
+        <a href="{{ url_for('prompts.detail', prompt_id=bookmark.prompt.id) }}"
+           class="block bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4 hover:border-blue-400 transition-colors">
+          <div class="font-medium text-gray-900 dark:text-white">{{ bookmark.prompt.title }}</div>
+          <div class="text-sm text-gray-500 dark:text-gray-400">{{ bookmark.prompt.category or 'Prompt' }}</div>
+        </a>
+        {% endif %}
+      {% else %}
+        {% if bookmark.tool %}
+        <a href="{{ url_for('tool_detail', tool_id=bookmark.tool.id) }}"
+           class="flex items-start gap-4 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4 hover:border-blue-400 transition-colors">
+          <img src="{{ tool_logo(bookmark.tool.website, 64) }}" alt="" width="40" height="40"
+               loading="lazy" decoding="async" class="w-10 h-10 object-contain rounded"
+               onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/tool-placeholder.svg') }}'">
+          <div>
+            <div class="font-medium text-gray-900 dark:text-white">{{ bookmark.tool.name }}</div>
+            <div class="text-sm text-gray-500 dark:text-gray-400">{{ bookmark.tool.short_description or bookmark.tool.description or '' }}</div>
+          </div>
+        </a>
+        {% endif %}
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="text-gray-500 dark:text-gray-400">
+    Nothing saved yet. Browse <a href="{{ url_for('categories') }}" class="text-blue-600 dark:text-blue-400 hover:underline">the directory</a> and use the Save button.
+  </p>
+  {% endif %}
+
+  {% if pagination.pages > 1 %}
+  <div class="flex gap-3 mt-6 text-sm text-gray-500 dark:text-gray-400">
+    {% if pagination.has_prev %}
+    <a class="text-blue-600 dark:text-blue-400 hover:underline"
+       href="{{ url_for('dashboard.saved_prompts' if active_tab == 'saved_prompts' else 'dashboard.saved_tools', page=pagination.prev_num) }}">Previous</a>
+    {% endif %}
+    <span>Page {{ pagination.page }} of {{ pagination.pages }}</span>
+    {% if pagination.has_next %}
+    <a class="text-blue-600 dark:text-blue-400 hover:underline"
+       href="{{ url_for('dashboard.saved_prompts' if active_tab == 'saved_prompts' else 'dashboard.saved_tools', page=pagination.next_num) }}">Next</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

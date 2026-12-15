@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Activity — ANY SITE HUB{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 py-10">
+  {% include "_dash_tabs.html" %}
+
+  <h1 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">
+    Activity <span class="text-base font-normal text-gray-500 dark:text-gray-400">({{ pagination.total }})</span>
+  </h1>
+
+  {% if activities %}
+  <ul class="divide-y divide-gray-100 dark:divide-gray-700 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg">
+    {% for item in activities %}
+    <li class="flex items-start justify-between gap-4 p-4">
+      <div>
+        <div class="text-sm text-gray-900 dark:text-white">{{ item.description or item.activity_type.replace('_', ' ') }}</div>
+        <div class="text-xs text-gray-500 dark:text-gray-400">{{ item.activity_type.replace('_', ' ') }}</div>
+      </div>
+      <div class="text-right whitespace-nowrap">
+        {% if item.points_earned %}<div class="text-sm text-green-600 dark:text-green-400">+{{ item.points_earned }}</div>{% endif %}
+        <div class="text-xs text-gray-500 dark:text-gray-400">{{ item.created_at.strftime('%d %b %Y') if item.created_at else '' }}</div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-gray-500 dark:text-gray-400">No activity yet.</p>
+  {% endif %}
+
+  {% if pagination.pages > 1 %}
+  <div class="flex gap-3 mt-6 text-sm text-gray-500 dark:text-gray-400">
+    {% if pagination.has_prev %}<a class="text-blue-600 dark:text-blue-400 hover:underline" href="{{ url_for('dashboard.activities', page=pagination.prev_num) }}">Previous</a>{% endif %}
+    <span>Page {{ pagination.page }} of {{ pagination.pages }}</span>
+    {% if pagination.has_next %}<a class="text-blue-600 dark:text-blue-400 hover:underline" href="{{ url_for('dashboard.activities', page=pagination.next_num) }}">Next</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

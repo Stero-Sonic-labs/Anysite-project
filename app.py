@@ -171,6 +171,12 @@ except Exception as e:
         default_limits=["60 per minute", "200 per day"]
     )
 
+# A RATELIMIT_ENABLED environment variable was documented but never read, so setting it to
+# 0 changed nothing. Honour it: tests and CI depend on limits being off.
+_ratelimit_enabled = os.environ.get('RATELIMIT_ENABLED')
+if _ratelimit_enabled is not None:
+    app.config['RATELIMIT_ENABLED'] = _ratelimit_enabled.strip().lower() not in ('0', 'false', 'no', 'off')
+
 # Mail configuration (use environment variables)
 app.config['MAIL_SERVER'] = os.environ.get('SMTP_HOST', '')
 app.config['MAIL_PORT'] = int(os.environ.get('SMTP_PORT', '587'))
