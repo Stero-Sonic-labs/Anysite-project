@@ -202,3 +202,4 @@ show_dns_route.py
 wrangler_dev.log
 docker_build.log
 local_server.log
+cloudflare/worker/.wrangler/
