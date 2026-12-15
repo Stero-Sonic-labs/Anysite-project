@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 _READY = threading.Event()
 _BUILD_LOCK = threading.Lock()  # app.py warms the index in a thread; builds must not race
 _BATCH = 16
+_MODEL = None
 
 
 def _env(name: str, default: str = "") -> str:
@@ -49,9 +50,29 @@ def vectors_path() -> str:
     )
 
 
+def provider() -> str:
+    """local (default, no key needed) | hosted (OpenAI-compatible endpoint) | off."""
+    choice = _env("TOOL_EMBEDDINGS", "local").lower()
+    if choice == "off":
+        return "off"
+    if choice == "hosted":
+        return "hosted" if (_env("QWEN_BASE_URL") and _env("QWEN_API_KEY")) else "off"
+    return "local"
+
+
 def available() -> bool:
-    """Semantic search needs an embeddings endpoint; the index is built on demand."""
-    return bool(_env("QWEN_BASE_URL") and _env("QWEN_API_KEY"))
+    """Semantic search works out of the box with the bundled local model."""
+    return provider() != "off"
+
+
+def _local_model():
+    """Load the static embedding model once per process (no torch, ~150MB)."""
+    global _MODEL
+    if _MODEL is None:
+        from model2vec import StaticModel
+
+        _MODEL = StaticModel.from_pretrained(_env("TOOL_EMBED_MODEL", "minishlab/potion-base-8M"))
+    return _MODEL
 
 
 def _connect(path: str | None = None) -> sqlite3.Connection:
@@ -69,6 +90,8 @@ def _connect(path: str | None = None) -> sqlite3.Connection:
 def _embed(texts: list[str], transform: Callable[[list[str]], list[list[float]]] | None = None):
     if transform:
         return transform(texts)
+    if provider() == "local":
+        return _local_model().encode(texts).tolist()
     import requests
 
     resp = requests.post(
@@ -125,22 +148,29 @@ def _build_locked(transform, path: str | None) -> bool:
         logger.warning("no tools to index")
         return False
 
+    first = tools[:_BATCH]
+    first_vectors = _embed([_tool_text(t) for t in first], transform)
+    size = len(first_vectors[0])
+
     conn = _connect(path)
     with conn:
         # drop/recreate instead of deleting the file: Windows keeps a handle open and a
         # second build (the startup warmer) would fail with "file in use".
         conn.execute("drop table if exists tool_vectors")
         conn.execute("drop table if exists tool_meta")
-        conn.execute(f"create virtual table tool_vectors using vec0(embedding float[{dim()}])")
+        conn.execute(f"create virtual table tool_vectors using vec0(embedding float[{size}])")
         conn.execute("create table tool_meta (key text primary key, value text)")
-        conn.execute(
-            "insert into tool_meta values ('model', ?)",
-            (_env("QWEN_EMBED_MODEL", "text-embedding-v4"),),
+        conn.execute("insert into tool_meta values ('provider', ?)", (provider(),))
+        conn.execute("insert into tool_meta values ('model', ?)",
+                     (_env("TOOL_EMBED_MODEL", "minishlab/potion-base-8M"),))
+        conn.execute("insert into tool_meta values ('dim', ?)", (str(size),))
+        conn.executemany(
+            "insert into tool_vectors(rowid, embedding) values (?, ?)",
+            [(t["id"], _pack(v)) for t, v in zip(first, first_vectors)],
         )
-        conn.execute("insert into tool_meta values ('dim', ?)", (str(dim()),))
 
-    done = 0
-    for start in range(0, len(tools), _BATCH):
+    done = len(first)
+    for start in range(_BATCH, len(tools), _BATCH):
         chunk = tools[start : start + _BATCH]
         vectors = _embed([_tool_text(t) for t in chunk], transform)
         with conn:

@@ -30,6 +30,7 @@ greenlet>=2.0.0
 requests>=2.31.0
 tenacity>=8.2.0
 sqlite-vec==0.1.9
+model2vec==0.13.0
 
 # Security & Monitoring
 sentry-sdk[flask]==1.39.0

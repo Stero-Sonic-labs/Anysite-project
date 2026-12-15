@@ -72,24 +72,43 @@ class TestRetrieval:
         with flask_app.app_context():
             assert rag_assistant.retrieve("the and of for", 5) == []
 
-    def test_semantic_search_is_off_without_embeddings_key(self):
+    def test_semantic_search_can_be_switched_off(self):
+        """Local embeddings are the default; TOOL_EMBEDDINGS=off must disable them."""
         import retrieval
-        with patch.dict(os.environ, {"QWEN_BASE_URL": "", "QWEN_API_KEY": ""}, clear=False):
+        with patch.dict(os.environ, {"TOOL_EMBEDDINGS": "off"}, clear=False):
+            assert retrieval.provider() == "off"
             assert retrieval.available() is False
             assert retrieval.search("handwritten notes") == []
+
+    def test_hosted_provider_needs_its_key(self):
+        import retrieval
+        with patch.dict(os.environ, {"TOOL_EMBEDDINGS": "hosted", "QWEN_API_KEY": "",
+                                     "QWEN_BASE_URL": ""}, clear=False):
+            assert retrieval.provider() == "off"
 
 
 class TestAnswerQuestion:
 
-    def test_no_llm_config_falls_back_to_keyword_search(self, flask_app, tools):
-        fallback = {"answer": "local answer", "tool_cards": [], "sources": ["local"]}
+    def test_no_llm_config_answers_from_retrieval(self, flask_app, tools):
+        """Without a generation key we still answer from the index, with no invented steps."""
         with patch.dict(os.environ, {"QWEN_API_KEY": "", "QWEN_BASE_URL": ""}, clear=False), \
-             patch.object(agent_client, "keyword_fallback", return_value=dict(fallback)):
+             patch.object(rag_assistant, "retrieve", return_value=CANDIDATES):
             with flask_app.app_context():
                 result = rag_assistant.answer_question("handwritten notes to ppt")
         assert result["fallback"] is True
-        assert result["answer"] == "local answer"
         assert result["steps"] == []
+        assert "Notebridge OCR" in result["answer"]
+        assert result["tool_cards"]
+
+    def test_no_candidates_falls_back_to_keyword_search(self, flask_app, tools):
+        fallback = {"answer": "local answer", "tool_cards": [], "sources": ["local"]}
+        with patch.object(rag_assistant, "retrieve", return_value=[]), \
+             patch("retrieval.search", return_value=[]), \
+             patch.object(agent_client, "keyword_fallback", return_value=dict(fallback)):
+            with flask_app.app_context():
+                result = rag_assistant.answer_question("zzzz nothing matches")
+        assert result["fallback"] is True
+        assert result["answer"] == "local answer"
 
     def test_llm_plan_maps_tools_to_cards(self, flask_app, tools):
         plan = {
@@ -180,8 +199,7 @@ class TestVectorRetrieval:
 
     def test_search_is_empty_when_unavailable(self):
         import retrieval
-        from unittest.mock import patch
 
         retrieval._READY.clear()
-        with patch.dict(os.environ, {"QWEN_BASE_URL": "", "QWEN_API_KEY": ""}, clear=False):
+        with patch.dict(os.environ, {"TOOL_EMBEDDINGS": "off"}, clear=False):
             assert retrieval.search("anything") == []

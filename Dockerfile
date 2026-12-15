@@ -4,7 +4,8 @@ FROM python:3.11-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    PATH=/usr/local/bin:$PATH
+    PATH=/usr/local/bin:$PATH \
+    HF_HOME=/app/models
 
 WORKDIR /app
 
@@ -23,10 +24,13 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 # Copy app
 COPY . .
 
-# Bake the tool catalogue into the image: free tiers give no persistent disk, so a fresh
-# container would otherwise start with the 16 sample tools instead of the 4k CSV catalogue.
+# Bake the catalogue AND its vector index into the image: free tiers give no persistent
+# disk, so a fresh container would otherwise start with 16 sample tools and nothing to
+# search semantically. The embedding model is downloaded here too, so the running
+# container never fetches it.
 RUN mkdir -p /app/instance && \
-    python import_catalogue.py --db sqlite:////app/instance/ai_tools_hub.db --quiet
+    python import_catalogue.py --db sqlite:////app/instance/ai_tools_hub.db --quiet && \
+    python build_vectors.py --db sqlite:////app/instance/ai_tools_hub.db
 
 # Expose port (default; override with $PORT)
 EXPOSE 8080

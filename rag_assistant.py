@@ -217,6 +217,22 @@ def _format_answer(summary: str, steps: list[str]) -> str:
     return "\n\n".join(parts).strip()
 
 
+def _retrieval_only_result(message: str, candidates: list[dict[str, Any]]) -> dict[str, Any]:
+    """No LLM key: still answer from the index, but never invent steps."""
+    top = candidates[:6]
+    names = ", ".join(t["name"] for t in top[:4])
+    return {
+        "answer": (
+            f"Tools that fit **{message}**: {names}.\n\n"
+            "*(Semantic search results — add an LLM key for step-by-step guidance.)*"
+        ),
+        "tool_cards": _cards_for([t["name"] for t in top], candidates),
+        "sources": ["AnySite Hub tool database (semantic search)"],
+        "fallback": True,
+        "steps": [],
+    }
+
+
 def _fallback_result(message: str) -> dict[str, Any]:
     """Guarantee the response contract even if the keyword path omits a key."""
     import agent_client
@@ -253,8 +269,10 @@ def answer_question(message: str, session_id: str | None = None) -> dict[str, An
     candidates = retrieval.search(message) if retrieval.available() else []
     if not candidates:
         candidates = retrieve(message)  # lexical path, works with no keys at all
-    if not candidates or not is_configured():
+    if not candidates:
         return _fallback_result(message)
+    if not is_configured():
+        return _retrieval_only_result(message, candidates)
 
     parsed = _ask_llm(message, candidates)
     if not parsed:
