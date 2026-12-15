@@ -2149,7 +2149,9 @@ def login():
             user = User.query.filter_by(email=login_identifier).first()
         
         if user and user.password_hash and check_password_hash(user.password_hash, password):
-            if not getattr(user, 'email_verified', False):
+            # Same demo-mode rule as registration: without SMTP there is nothing to verify
+            # against, so don't lock existing accounts out either.
+            if app.config.get('MAIL_USERNAME') and not getattr(user, 'email_verified', False):
                 try:
                     send_verification_email(user)
                 except Exception as e:
@@ -2280,6 +2282,11 @@ def register():
             email=email,
             password_hash=generate_password_hash(password)
         )
+        # Demo mode: with no SMTP configured no verification link can ever be sent, so
+        # verifying would lock every new account out. Mark verified only in that case.
+        if not app.config.get('MAIL_USERNAME'):
+            user.email_verified = True
+            user.email_verified_at = datetime.utcnow()
         db.session.add(user)
         db.session.commit()
         try:
